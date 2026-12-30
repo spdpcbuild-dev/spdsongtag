@@ -1,0 +1,129 @@
+name: Audit and stage SPDsongtag beta container
+on:
+  push:
+    branches: [release-audit-0.7.6-beta.1]
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: spdsongtag-0.7.6-beta.1-image
+  cancel-in-progress: false
+jobs:
+  audit-and-stage:
+    if: github.repository == 'spdpcbuild-dev/spdsongtag' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      SOURCE_SHA: 1f7532007342bae747189644db7767eb7e8fc1a4
+      VERSION: 0.7.6-beta.1
+      IMAGE: ghcr.io/spdpcbuild-dev/spdsongtag-beta
+      SYFT_IMAGE: ghcr.io/anchore/syft:v1.54.1-debug-nonroot@sha256:89c24968906391cdfa5c8936564dd31eedcbcfd92d1b1740dc4b6755edc19d32
+      GRYPE_IMAGE: ghcr.io/anchore/grype:v0.120.1-debug@sha256:2063770c73437a2a14c01e5a480952d19430c36f2db16ae7b400d0000da5d2f9
+    steps:
+      - name: Verify the approved clean repository and immutable source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .id)" = 1518310525
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = false
+          [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/beta" --jq .object.sha)" = "$SOURCE_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)" = beta
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" >/dev/null 2>&1; then echo 'Version tag already exists; stop'; exit 1; fi
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and verify both local images with no registry write
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(node -p 'require("./frontend/package.json").version')" = "$VERSION"
+          mkdir -p "$RUNNER_TEMP/songtag-audit"
+          for arch in amd64 arm64; do
+            local="spdsongtag-audit:$VERSION-$arch"
+            docker buildx build --platform "linux/$arch" --load --provenance=false --sbom=false \
+              --label "org.opencontainers.image.source=https://github.com/spdpcbuild-dev/spdsongtag" \
+              --label "org.opencontainers.image.revision=$SOURCE_SHA" \
+              --label "org.opencontainers.image.version=$VERSION" \
+              --label "org.opencontainers.image.licenses=GPL-3.0-or-later" -t "$local" .
+            iid=$(docker image inspect "$local" --format '{{.Id}}')
+            [[ "$iid" =~ ^sha256:[0-9a-f]{64}$ ]]
+            printf '%s\n' "$iid" > "$RUNNER_TEMP/songtag-audit/id-$arch"
+            docker save "$iid" -o "$RUNNER_TEMP/image-$arch.tar"
+            python docs/audit-local-image.py --archive "$RUNNER_TEMP/image-$arch.tar" --revision "$SOURCE_SHA" --version "$VERSION" --arch "$arch" > "$RUNNER_TEMP/songtag-audit/privacy-$arch.json"
+            python -c 'import hashlib,json,sys,tarfile; t=tarfile.open(sys.argv[1]); m=json.load(t.extractfile("manifest.json")); assert len(m)==1; print("sha256:"+hashlib.sha256(t.extractfile(m[0]["Config"]).read()).hexdigest())' "$RUNNER_TEMP/image-$arch.tar" > "$RUNNER_TEMP/songtag-audit/config-$arch"
+            test "$(cat "$RUNNER_TEMP/songtag-audit/config-$arch")" = "$iid"
+            docker run --rm --platform "linux/$arch" --network none --entrypoint python "$iid" -c 'import json,importlib.metadata as m; print(json.dumps(sorted([{"name":d.metadata.get("Name"),"version":d.version,"license":d.metadata.get("License-Expression") or d.metadata.get("License")} for d in m.distributions()],key=lambda x:x["name"]),indent=2))' > "$RUNNER_TEMP/songtag-audit/python-$arch.json"
+            docker run --rm --platform "linux/$arch" --network none --entrypoint dpkg-query "$iid" -W > "$RUNNER_TEMP/songtag-audit/debian-$arch.txt"
+            chmod 644 "$RUNNER_TEMP/image-$arch.tar"
+          done
+          cp frontend/package-lock.json "$RUNNER_TEMP/songtag-audit/frontend-package-lock.json"
+      - name: Generate SBOM and vulnerability reports with pinned isolated scanners
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/songtag-audit"
+          for arch in amd64 arm64; do
+            # No socket, no token, no repository mount, read-only image archive.
+            docker run --rm --network none -v "$RUNNER_TEMP/image-$arch.tar:/image.tar:ro" "$SYFT_IMAGE" scan docker-archive:/image.tar -o syft-json > "$RUNNER_TEMP/songtag-audit/sbom-$arch.json"
+            jq -e '.artifacts | length > 0' "$RUNNER_TEMP/songtag-audit/sbom-$arch.json" >/dev/null
+            docker run --rm -v "$RUNNER_TEMP/songtag-audit/sbom-$arch.json:/sbom.json:ro" "$GRYPE_IMAGE" sbom:/sbom.json -o json > "$RUNNER_TEMP/songtag-audit/vulnerabilities-$arch.json"
+            jq -e '.matches | type=="array"' "$RUNNER_TEMP/songtag-audit/vulnerabilities-$arch.json" >/dev/null
+            jq -r '[.matches[].vulnerability.severity] | group_by(.) | map({severity:.[0],count:length})' "$RUNNER_TEMP/songtag-audit/vulnerabilities-$arch.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beta-image-privacy-sbom-vulnerability-audit
+          path: ${{ runner.temp }}/songtag-audit/
+          if-no-files-found: error
+      - name: Refuse staging if critical findings remain
+        run: |
+          set -euo pipefail
+          for arch in amd64 arm64; do
+            jq -e 'all(.matches[]; .vulnerability.severity != "Critical")' "$RUNNER_TEMP/songtag-audit/vulnerabilities-$arch.json" >/dev/null
+            jq -e '.review_required | length==0' "$RUNNER_TEMP/songtag-audit/privacy-$arch.json" >/dev/null
+          done
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Stage and re-pull the exact audited images
+        shell: bash
+        run: |
+          set -euo pipefail
+          if docker buildx imagetools inspect "$IMAGE:$VERSION" >/dev/null 2>&1; then echo 'Version already exists; stop'; exit 1; fi
+          for arch in amd64 arm64; do
+            iid=$(cat "$RUNNER_TEMP/songtag-audit/id-$arch")
+            test "$(docker image inspect "spdsongtag-audit:$VERSION-$arch" --format '{{.Id}}')" = "$iid"
+            remote="$IMAGE:audit-$VERSION-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$arch"
+            docker tag "$iid" "$remote"
+            docker push "$remote" | tee "$RUNNER_TEMP/push-$arch.log"
+            digest=$(awk '/digest: sha256:/ {for(i=1;i<NF;i++) if($i=="digest:") print $(i+1)}' "$RUNNER_TEMP/push-$arch.log")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            test "$(docker buildx imagetools inspect "$IMAGE@$digest" --raw | jq -er .config.digest)" = "$iid"
+            docker pull --platform "linux/$arch" "$IMAGE@$digest"
+            test "$(docker image inspect "$IMAGE@$digest" --format '{{.Id}}')" = "$iid"
+            python docs/audit-local-image.py --image "$IMAGE@$digest" --revision "$SOURCE_SHA" --version "$VERSION" --arch "$arch" > "$RUNNER_TEMP/songtag-audit/registry-privacy-$arch.json"
+            printf '%s\n' "$digest" > "$RUNNER_TEMP/songtag-audit/manifest-$arch"
+          done
+          amd=$(cat "$RUNNER_TEMP/songtag-audit/manifest-amd64")
+          arm=$(cat "$RUNNER_TEMP/songtag-audit/manifest-arm64")
+          if docker buildx imagetools inspect "$IMAGE:$VERSION" >/dev/null 2>&1; then echo 'Version appeared concurrently; stop'; exit 1; fi
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" "$IMAGE@$amd" "$IMAGE@$arm"
+          index=$(docker buildx imagetools inspect "$IMAGE:$VERSION" | awk '/^Digest:/ {print $2}')
+          [[ "$index" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker buildx imagetools inspect "$IMAGE@$index" --raw | jq -e --arg a "$amd" --arg b "$arm" '(.manifests|length)==2 and any(.manifests[]; .platform.os=="linux" and .platform.architecture=="amd64" and .digest==$a) and any(.manifests[]; .platform.os=="linux" and .platform.architecture=="arm64" and .digest==$b)' >/dev/null
+          printf '%s\n' "$index" > "$RUNNER_TEMP/songtag-audit/index-digest"
+          printf 'Image staged: %s:%s @ %s\nNo release or Pages published; verify package visibility and anonymous pulls first.\n' "$IMAGE" "$VERSION" "$index" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beta-image-registry-verification
+          path: ${{ runner.temp }}/songtag-audit/
+          if-no-files-found: error
