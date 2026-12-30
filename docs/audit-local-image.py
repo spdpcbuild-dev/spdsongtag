@@ -6,6 +6,7 @@ No pull, container startup, mounts, image extraction, registry writes or externa
 Repeat for each architecture; this is a bounded pattern review, not an SBOM/security proof.
 """
 import argparse
+import base64
 import io
 import hashlib
 import json
@@ -29,9 +30,9 @@ PRIVATE_APP_PATTERNS={
 }
 ENV_SECRET=re.compile(r"(?:token|secret|password|passwd|api[_-]?key|private[_-]?key|credential)",re.I)
 APP_PREFIX="app/"
-# Public known-answer test fixtures from upstream GnuTLS 3.7.9
+# Public known-answer test fixtures from upstream GnuTLS 3.7.9 and 3.8.9
 # lib/crypto-selftests-pk.c; store normalized PEM SHA-256 only, never key bytes.
-GNUTLS_PUBLIC_SELFTEST_HASHES = {"d039c8119a029ab9f9c83c04d67002d887b6bc6026c4264402ab27cdf24cf138","7c4c63ee462e0e700cd9e29c8e0f730b3f1b484c4abdd83f1e69fcd477c061fa","91ea1699ff6b1a34b4a1d500a9c75a808441e47b9ea68da6fb0195e01ce1dc61","ef237ea8db4f2ae9ee100e8ced96d29b5dceb0e6a948443e6b8a00b1791f9ec9","fa0b06a72461ec0a963dcfccb8d5b61bd88a6074fc7271573bff68ab86b8c1af","a4d138d7ef9748464117b44fb9c0a4b5b85a1599a127d02690abaa96d03c16e6"}
+GNUTLS_PUBLIC_SELFTEST_HASHES = {"d039c8119a029ab9f9c83c04d67002d887b6bc6026c4264402ab27cdf24cf138","7c4c63ee462e0e700cd9e29c8e0f730b3f1b484c4abdd83f1e69fcd477c061fa","91ea1699ff6b1a34b4a1d500a9c75a808441e47b9ea68da6fb0195e01ce1dc61","ef237ea8db4f2ae9ee100e8ced96d29b5dceb0e6a948443e6b8a00b1791f9ec9","fa0b06a72461ec0a963dcfccb8d5b61bd88a6074fc7271573bff68ab86b8c1af","a4d138d7ef9748464117b44fb9c0a4b5b85a1599a127d02690abaa96d03c16e6","fed7079dd4491609e4c996e232f366ac434fa4cc9df19df363391d079d470964"}
 LIBSSH_PUBLIC_ALGORITHMS = {
     b"sk-ecdsa-sha2-nistp256", b"sk-ecdsa-sha2-nistp256-cert-v01",
     b"sk-ssh-ed25519", b"sk-ssh-ed25519-cert-v01",
@@ -44,12 +45,12 @@ def categories(data,application=False,path=None):
         for name,p in PRIVATE_APP_PATTERNS.items():
             if re.search(p,data,re.I):found.add(name)
     # Resolve exact known public constants, not any other string in these files.
-    if path and path.endswith("/libgnutls.so.30.34.3") and "private_key_block" in found:
+    if path and path.endswith(("/libgnutls.so.30.34.3","/libgnutls.so.30.40.3")) and "private_key_block" in found:
         blocks=list(re.finditer(SECRET_PATTERNS["private_key_block"],data,re.I))
         if blocks and all(hashlib.sha256(m.group().replace(b"\r\n",b"\n")).hexdigest() in GNUTLS_PUBLIC_SELFTEST_HASHES for m in blocks):
             found.remove("private_key_block")
             found.add("public_gnutls_selftest_fixture")
-    if path and path.endswith("/libssh-gcrypt.so.4.9.6") and "recognizable_token" in found:
+    if path and path.endswith(("/libssh-gcrypt.so.4.9.6","/libssh.so.4.10.5","/libssh.so.4.12.0")) and "recognizable_token" in found:
         tokens=list(re.finditer(SECRET_PATTERNS["recognizable_token"],data,re.I))
         if tokens and all(m.group() in LIBSSH_PUBLIC_ALGORITHMS for m in tokens):
             found.remove("recognizable_token")
@@ -64,7 +65,7 @@ def categories(data,application=False,path=None):
 def safe_origin(path):
     # Print only known runtime/dependency path namespaces (never file content).
     # All other paths become non-reversible identifiers.
-    prefixes=("app/backend/spdsongtag/","app/frontend/dist/","usr/local/lib/python3.12/","usr/lib/","usr/share/doc/")
+    prefixes=("app/backend/spdsongtag/","app/frontend/dist/","usr/local/lib/python3.12/","usr/lib/","lib/","usr/share/doc/")
     if path.startswith(prefixes) and re.fullmatch(r"[A-Za-z0-9_./+@-]{1,240}",path) and not categories(path.encode(),True):
         return path
     return "path-sha256:"+hashlib.sha256(path.encode()).hexdigest()[:16]
@@ -101,6 +102,35 @@ def parse_config(data,counters,expected_revision,expected_version,findings,expec
         if ENV_SECRET.search(key) and value:counters["secret_named_image_env"]+=1
     record(categories(data),counters,findings,"image-config")
 
+def remember_apk_checksums(data, package_checksums):
+    # APK installed db F/R/Z records; only exact Q1 (SHA1) / Q2 (SHA256)
+    # file digests. This is corroboration, not package signature verification.
+    pkg=version=directory=filename=None
+    for line in data.decode("utf-8","replace").splitlines():
+        if not line:
+            pkg=version=directory=filename=None
+        elif line.startswith("P:"):
+            pkg=line[2:];directory=filename=None
+        elif line.startswith("V:"):
+            version=line[2:]
+        elif line.startswith("F:"):
+            directory=line[2:];filename=None
+        elif line.startswith("R:"):
+            filename=line[2:]
+        elif line.startswith("Z:Q") and pkg and version and directory is not None and filename:
+            if not re.fullmatch(r"[a-zA-Z0-9+._~-]+",pkg) or not re.fullmatch(r"[a-zA-Z0-9+._~:-]+",version):
+                continue
+            path=str(PurePosixPath(directory,filename))
+            if path.startswith("/") or ".." in PurePosixPath(path).parts or "/" in filename:
+                continue
+            kind=line[2:4]
+            algorithm,length={"Q1":("sha1",20),"Q2":("sha256",32)}.get(kind,(None,0))
+            if not algorithm:continue
+            try: raw=base64.b64decode(line[4:],validate=True)
+            except ValueError:continue
+            if len(raw)==length:
+                package_checksums.setdefault(path,set()).add((f"apk:{pkg}@{version}",algorithm,raw.hex()))
+
 def scan_layer(stream,counters,files,findings,package_checksums,flagged_hashes):
     with tarfile.open(fileobj=stream,mode="r|*") as layer:
         counters["layers"]+=1
@@ -122,24 +152,29 @@ def scan_layer(stream,counters,files,findings,package_checksums,flagged_hashes):
             if handle is not None:
                 # Stream whole files (including large binaries). Preserve overlap
                 # across chunks so bounded markers cannot straddle a boundary.
-                found=set();overlap=b""; digest=hashlib.md5(usedforsecurity=False)
-                manifest=bytearray() if p.startswith("var/lib/dpkg/info/") and p.endswith(".md5sums") and member.size<=LIMIT else None
+                found=set();overlap=b""; digests={"md5":hashlib.md5(usedforsecurity=False),"sha1":hashlib.sha1(usedforsecurity=False),"sha256":hashlib.sha256()}
+                is_dpkg=p.startswith("var/lib/dpkg/info/") and p.endswith(".md5sums")
+                is_apk=p=="lib/apk/db/installed"
+                manifest=bytearray() if (is_dpkg or is_apk) and member.size<=LIMIT else None
                 while True:
                     chunk=handle.read(LIMIT)
                     if not chunk:break
                     scan=overlap+chunk
                     found.update(categories(scan,app,p))
-                    digest.update(chunk)
+                    for digest in digests.values():digest.update(chunk)
                     if manifest is not None:manifest.extend(chunk)
                     overlap=scan[-8192:]
                 record(found,counters,findings,p)
-                if found and p.startswith("usr/lib/"):flagged_hashes[p]=digest.hexdigest()
-                if manifest is not None:
+                if found and p.startswith(("usr/lib/","lib/")):
+                    flagged_hashes.setdefault(p,set()).add(tuple((name,digest.hexdigest()) for name,digest in digests.items()))
+                if manifest is not None and is_apk:
+                    remember_apk_checksums(manifest,package_checksums)
+                if manifest is not None and is_dpkg:
                     pkg=PurePosixPath(p).name.removesuffix(".md5sums")
                     if re.fullmatch(r"[a-z0-9+:.~-]+",pkg):
                         for line in manifest.decode("utf-8","replace").splitlines():
                             match=re.fullmatch(r"([a-f0-9]{32})\s+(.+)",line)
-                            if match:package_checksums[match.group(2).lstrip("./")]=(pkg,match.group(1))
+                            if match:package_checksums.setdefault(match.group(2).lstrip("./"),set()).add((pkg,"md5",match.group(1)))
                 counters["content_scanned"]+=1
                 if member.size>LIMIT:counters["large_files_streamed"]+=1
 
@@ -168,10 +203,13 @@ def run(stream,revision,version,expected_arch=None):
     # Docker save may include legacy config and OCI copies; count only absence.
     if not counters["layers"] or counters["image_configs"]!=1:counters["incomplete_archive"]+=1
     package_verification=[]
-    for p,digest in sorted(flagged_hashes.items()):
-        expected=package_checksums.get(p)
-        package_verification.append({"origin":safe_origin(p),"package_manifest":expected[0] if expected else None,"checksum_matches":bool(expected and expected[1]==digest)})
-    verified={x["origin"] for x in package_verification if x["checksum_matches"]}
+    for p,versions in sorted(flagged_hashes.items()):
+        expected=package_checksums.get(p,set())
+        for digests in sorted(versions):
+            actual=dict(digests)
+            matched=sorted(pkg for pkg,alg,digest in expected if actual.get(alg)==digest)
+            package_verification.append({"origin":safe_origin(p),"package_manifest":matched[0] if matched else None,"checksum_matches":bool(matched)})
+    verified={x["origin"] for x in package_verification if x["checksum_matches"]}-{x["origin"] for x in package_verification if not x["checksum_matches"]}
     review_keys=set(SECRET_PATTERNS)|set(PRIVATE_APP_PATTERNS)|{"revision_mismatch","version_mismatch","unexpected_architecture","unexpected_runtime_user","secret_named_image_env","unexpected_app_file","nonempty_data_or_music_layer","unknown_oci_blobs","missing_runtime_files","incomplete_archive"}
     review=set(k for k in review_keys if counters[k] and k not in SECRET_PATTERNS and k not in PRIVATE_APP_PATTERNS)
     for f in findings:
@@ -185,7 +223,7 @@ def run(stream,revision,version,expected_arch=None):
         else:
             review.add(cat)
     if any(not x["checksum_matches"] for x in package_verification):review.add("unverified_dependency_checksum")
-    result={"scope":"offline image archive; no host library or running container environment","counts":dict(sorted(counters.items())),"findings":findings,"package_verification":package_verification,"review_required":sorted(review),"limitations":"No vulnerability/SBOM or binary metadata interpretation. Full content streamed in bounded chunks. Package checksums corroborate installed Debian metadata, not signatures or a complete dependency audit."}
+    result={"scope":"offline image archive; no host library or running container environment","counts":dict(sorted(counters.items())),"findings":findings,"package_verification":package_verification,"review_required":sorted(review),"limitations":"No vulnerability/SBOM or binary metadata interpretation. Full content streamed in bounded chunks. Package checksums corroborate installed Debian/APK metadata, not signatures or a complete dependency audit."}
     return result
 
 def main():

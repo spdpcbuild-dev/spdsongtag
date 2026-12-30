@@ -154,11 +154,11 @@ jobs:
           i=image[0]; assert i['Config']['User'] not in ('','root','0','0:0')
           with open(os.path.join(os.environ['RUNNER_TEMP'],'spdsongtag-audit','image-identity.json'),'w') as f: json.dump({'id':i['Id'],'architecture':i['Architecture'],'os':i['Os'],'user':i['Config']['User'],'layers':i['RootFS']['Layers']},f,indent=2)
           PY
-      - name: Inventory distributed Python, Debian and frontend dependencies
+      - name: Inventory distributed Python, Alpine and frontend dependencies
         run: |
           set -euo pipefail
           docker run --rm --network none --entrypoint python spdsongtag:ci -c 'import json,importlib.metadata as m; print(json.dumps(sorted([{"name":d.metadata.get("Name"),"version":d.version,"license":d.metadata.get("License-Expression") or d.metadata.get("License")} for d in m.distributions()],key=lambda x:x["name"]),indent=2))' > "$RUNNER_TEMP/spdsongtag-audit/python-packages.json"
-          docker run --rm --network none --entrypoint dpkg-query spdsongtag:ci -W > "$RUNNER_TEMP/spdsongtag-audit/debian-packages.txt"
+          docker run --rm --network none --entrypoint apk spdsongtag:ci info -vv > "$RUNNER_TEMP/spdsongtag-audit/alpine-packages.txt"
           cp frontend/package-lock.json "$RUNNER_TEMP/spdsongtag-audit/frontend-package-lock.json"
       - uses: actions/upload-artifact@v4
         if: always()
