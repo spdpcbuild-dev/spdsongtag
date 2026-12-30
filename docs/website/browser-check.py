@@ -14,7 +14,28 @@ try:
         browser=pw.chromium.launch(executable_path=os.environ.get("SPDTAG_CHROMIUM_PATH"),headless=True,timeout=20000,args=["--no-sandbox","--disable-dev-shm-usage"])
         context=browser.new_context(viewport={"width":1440,"height":920},device_scale_factor=1)
         page=context.new_page();errors=[];page.on("pageerror",lambda e: errors.append(str(e)))
+        google=[]
+        def block(route):
+            google.append(route.request.url);route.abort()
+        context.route(lambda u: "google" in u,block)
         page.goto(url);expect(page.locator("html")).to_have_attribute("lang","en")
+        banner=page.locator(".consent")
+        if banner.count():
+            # Nothing may reach Google before consent, after refusal or after withdrawal.
+            expect(banner).to_be_visible();assert not google,google
+            for width in (360,390,768,1440):
+                page.set_viewport_size({"width":width,"height":844})
+                box=banner.bounding_box();assert box["x"]>=0 and box["x"]+box["width"]<=width
+                page.screenshot(path=f"/tmp/song-site-consent-{width}.png",animations="disabled")
+            page.set_viewport_size({"width":1440,"height":920})
+            page.locator('[data-consent="no"]').click();expect(banner).to_be_hidden()
+            page.reload();expect(banner).to_be_hidden();assert not google,google
+            page.locator("[data-consent-again]").click();expect(banner).to_be_visible()
+            page.locator('[data-consent="yes"]').click();expect(banner).to_be_hidden()
+            page.wait_for_function("() => !!document.querySelector('script[src*=googletagmanager]')")
+            assert len(google)==1 and "googletagmanager.com/gtag/js" in google[0],google
+            page.locator("[data-consent-again]").click();page.locator('[data-consent="no"]').click()
+            google.clear();page.reload();expect(banner).to_be_hidden();assert not google,google
         for lang in ("en","pl"):
             if lang=="pl":page.get_by_role("link",name="Polski",exact=True).click()
             expect(page.locator("html")).to_have_attribute("lang",lang)

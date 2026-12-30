@@ -21,6 +21,11 @@ for(const lang of ['en','pl']){
   }
  }
  assert.ok(html.includes('SPDsongtag v'+v));
+ // Google is contacted by the local script after consent, never by the HTML itself.
+ assert.doesNotMatch(html,/googletagmanager|google-analytics/);
+ assert.equal(/<meta name="google-site-verification" content="[\w-]{20,}">/.test(html),isPublic&&lang==='en','Search Console tag belongs to the public home page');
+ assert.equal(/<section class="consent" data-stream="G-[A-Z0-9]+" aria-label="[^"]+" hidden>/.test(html),isPublic);
+ for(const part of ['data-consent="yes"','data-consent="no"','data-consent-again','consent.js?v='])assert.equal(html.includes(part),isPublic,part);
  if(isPublic){
   assert.ok(html.includes('ghcr.io/spdpcbuild-dev/spdsongtag-beta:'+v));
   assert.ok(html.includes('rel="canonical"')&&html.includes('hreflang="en"')&&html.includes('hreflang="pl"')&&html.includes('hreflang="x-default"'));
