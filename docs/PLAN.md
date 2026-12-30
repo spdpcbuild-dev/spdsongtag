@@ -18,6 +18,6 @@ Utrzymanie strony: źródło opisów produktu to `docs/website/content.en.md` i 
 
 ## Automation clock / Godzina automatyzacji
 
-EN: Verify persisted optional local start time, wall-clock daily intervals, DST, manual Run now, pause, restart and disabled legacy mode.
+EN: Implemented and verified optional persisted local start time, DST, manual Run now, pause, restart and disabled legacy mode in 0.7.6-beta.1 refresh. [Source CI](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857224795) and [image audit](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857710609) passed deterministic and image gates; live catalog remains uncertified. Next: owner acceptance on copies, including scheduled starts and pause/resume, before stable promotion.
 
-PL: Zweryfikować trwałą opcjonalną godzinę lokalną, interwały całodobowe, zmianę czasu, Uruchom teraz, pauzę, restart i dotychczasowy tryb bez godziny.
+PL: W odświeżeniu 0.7.6-beta.1 wdrożono i zweryfikowano trwałą opcjonalną godzinę lokalną, zmianę czasu, „Uruchom teraz”, pauzę, restart i dotychczasowy tryb bez godziny. [CI kodu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857224795) oraz [audyt obrazu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857710609) zaliczyły testy deterministyczne i bramki obrazu; rzeczywisty katalog nadal niepotwierdzony. Następnie odbiór właściciela na kopiach, w tym start harmonogramu i pauza/wznowienie, przed awansem stable.

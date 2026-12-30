@@ -22,6 +22,26 @@ Ulepszenie strony (30.12.2026): treść EN/PL z Markdown, opis bieżącego wydan
 
 ## Automation schedule update / Aktualizacja harmonogramu
 
-EN: Optional start time added, container TZ; pending verification and image refresh. Existing version remains 0.7.6-beta.1. No stable promotion.
+### English
 
-PL: Dodano opcjonalną godzinę rozpoczęcia w strefie TZ kontenera; testy i odświeżenie obrazu w toku. Wersja pozostaje 0.7.6-beta.1. Bez awansu stable.
+30 December 2026: refreshed the published beta image without a version increment. Optional HH:MM uses the container TZ; whole-day intervals retain local wall-clock time across DST, shorter intervals retain elapsed-hour cadence. Manual Run now leaves the next scheduled slot unchanged; disabling the time preserves legacy scheduling. Existing settings remain compatible.
+
+- Source revision: `e50b0e0af6e6d5570d843a724fef3aa63dda1b0b`.
+- Published image: `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.6-beta.1`, current index `sha256:6b833338f25b74cab66ef8d30c51170e52386381866b733062c337963d6831cb`.
+- Initial release tag `v0.7.6-beta.1` remains immutable at `fc22b75fec1697fbc927f9b7c92bda828d32917d`; initial index `sha256:201ef670528c5eaa38c97e31979e3e6edfc818cd29438774193d7911dbf6a895` is the rollback reference.
+- [Exact source CI](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857224795): deterministic tests and AMD64/ARM64 container smoke passed; separate live-catalog failed. Local tests: 155 passed, one skipped (Docker unavailable), real Chromium and Vite passed.
+- [Refresh audit](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857710609): both images built, Compose smoke, SBOM, privacy and zero Critical gate passed; anonymous registry re-pulls and refreshed version tag verified. Existing prerelease notes and audit asset updated. No stable/main/latest promotion.
+- 28 real synthetic screenshots recaptured and validated in EN/PL × dark/light; local site check passed. The updated website is pending separate Pages deployment verification.
+- Existing installation: use the [guarded refresh instructions](DEPLOYMENT-REFRESH-0.7.6-beta.1.md). No owner-host deployment verified for this refresh.
+
+### Polski
+
+30.12.2026: odświeżono publiczny obraz beta bez podnoszenia wersji. Opcjonalne HH:MM działa w TZ kontenera, przy interwałach całodobowych zachowuje lokalną godzinę także przy zmianie czasu, a krótsze interwały zachowują odstępy godzinowe. Ręczne „Uruchom teraz” nie przesuwa następnego terminu. Pusta godzina zachowuje dotychczasowe działanie; istniejące ustawienia pozostają zgodne.
+
+- Rewizja kodu: `e50b0e0af6e6d5570d843a724fef3aa63dda1b0b`.
+- Obraz: `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.6-beta.1`, aktualny indeks `sha256:6b833338f25b74cab66ef8d30c51170e52386381866b733062c337963d6831cb`.
+- Pierwotny tag `v0.7.6-beta.1` pozostaje niezmienny przy `fc22b75fec1697fbc927f9b7c92bda828d32917d`; poprzedni indeks `sha256:201ef670528c5eaa38c97e31979e3e6edfc818cd29438774193d7911dbf6a895` pozostaje punktem wycofania.
+- [CI dokładnej rewizji](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857224795): testy deterministyczne oraz kontenery AMD64/ARM64 PASS; osobny test live-catalog FAIL. Lokalnie 155 PASS, jeden pominięty (brak Dockera), rzeczywisty Chromium i Vite PASS.
+- [Audyt odświeżenia](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857710609): oba obrazy, smoke Compose, SBOM, prywatność, bramka zero Critical, anonimowe pobrania i tag odświeżony PASS. Uzupełniono opis istniejącego prerelease i załącznik audytu. Bez awansu stable/main/latest.
+- Wykonano i sprawdzono 28 rzeczywistych syntetycznych zrzutów EN/PL × jasny/ciemny; test lokalny strony PASS. Weryfikacja publikacji Pages pozostaje oddzielnym krokiem.
+- Istniejąca instalacja: [zabezpieczona instrukcja aktualizacji](DEPLOYMENT-REFRESH-0.7.6-beta.1.md). Nie potwierdzono wdrożenia odświeżenia na hoście właściciela.
