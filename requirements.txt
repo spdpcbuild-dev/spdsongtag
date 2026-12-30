@@ -1,0 +1,7 @@
+fastapi==0.115.14
+uvicorn==0.34.3
+httpx[socks]==0.28.1
+mutagen==1.47.0
+argon2-cffi==25.1.0
+pillow==13.0.0
+

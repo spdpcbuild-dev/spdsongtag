@@ -1,0 +1,140 @@
+name: Project page
+on:
+  workflow_dispatch:
+    inputs:
+      capture:
+        description: Regenerate real demo screenshots for audit
+        type: boolean
+        default: false
+      publish:
+        description: Deploy already approved public prerelease website
+        type: boolean
+        default: false
+  push:
+    branches: [dev, beta, prepare-public-beta-0.7.6]
+    paths:
+      - docs/website/**
+      - frontend/package.json
+      - LICENSE
+      - NOTICE.md
+      - .github/workflows/website.yml
+permissions: {}
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node docs/website/build.mjs && node docs/website/check.mjs
+      - name: Render audited beta preview in four variants
+        if: ${{ hashFiles('docs/website/assets/captures.json') != '' }}
+        run: |
+          python -m pip install playwright
+          export SPDTAG_CHROMIUM_PATH="$(command -v google-chrome || command -v chromium || true)"
+          if [[ -z "$SPDTAG_CHROMIUM_PATH" ]]; then unset SPDTAG_CHROMIUM_PATH; python -m playwright install --with-deps chromium; fi
+          SPDTAG_PUBLIC_PAGES=1 node docs/website/build.mjs /tmp/song-site-preview
+          SPDTAG_PUBLIC_PAGES=1 node docs/website/check.mjs /tmp/song-site-preview
+          python docs/website/browser-check.py /tmp/song-site-preview
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('docs/website/assets/captures.json') != '' }}
+        with:
+          name: website-render-preview
+          path: /tmp/song-site-*.png
+          if-no-files-found: error
+  capture:
+    timeout-minutes: 18
+    if: github.ref == 'refs/heads/prepare-public-beta-0.7.6' || (github.event_name == 'workflow_dispatch' && inputs.capture)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install only missing media tools with bounded retry
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          command -v ffmpeg >/dev/null || missing+=(ffmpeg)
+          command -v fpcalc >/dev/null || missing+=(libchromaprint-tools)
+          if (( ${#missing[@]} )); then
+            apt_opts=(-o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
+            apt_install() { timeout --kill-after=10s 120s sudo DEBIAN_FRONTEND=noninteractive apt-get "${apt_opts[@]}" install -y --no-install-recommends "${missing[@]}"; }
+            if ! apt_install; then
+              timeout --kill-after=10s 120s sudo apt-get "${apt_opts[@]}" update
+              apt_install
+            fi
+          fi
+          command -v ffmpeg
+          command -v fpcalc
+      - run: pip install -r requirements.txt -c requirements.lock.txt playwright Pillow
+      - run: npm ci --prefix frontend && npm run build --prefix frontend
+      - name: Real localized synthetic beta screenshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SPDTAG_CHROMIUM_PATH="$(command -v google-chrome || command -v chromium || true)"
+          if [[ -z "$SPDTAG_CHROMIUM_PATH" ]]; then unset SPDTAG_CHROMIUM_PATH; python -m playwright install --with-deps chromium; fi
+          PYTHONPATH=backend:tests python docs/website/capture-demo.py
+          node docs/website/build.mjs /tmp/song-site
+          node docs/website/check.mjs /tmp/song-site
+          python docs/website/browser-check.py /tmp/song-site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website-captures-audit
+          path: |
+            docs/website/assets/*-*-*.webp
+            docs/website/assets/captures.json
+          if-no-files-found: error
+  publish:
+    needs: check
+    if: ${{ github.repository == 'spdpcbuild-dev/spdsongtag' && github.event.repository.private == false && github.ref == 'refs/heads/beta' && github.event_name == 'workflow_dispatch' && inputs.publish && !inputs.capture }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      SPDTAG_PUBLIC_PAGES: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Require actual published prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p 'require("./frontend/package.json").version')
+          test "$(gh release view "v$version" --json isDraft,isPrerelease --jq '.isDraft == false and .isPrerelease == true')" = true
+      - run: node docs/website/build.mjs && node docs/website/check.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/website/dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

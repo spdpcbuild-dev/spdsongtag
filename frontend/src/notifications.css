@@ -1,0 +1,41 @@
+/* Scoped responsive notification layout; no global table or app shell overrides. */
+.notifications-view{min-width:0;max-width:100%;display:grid;gap:14px}
+.notifications-view .notification-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.notifications-view .notification-heading h1{display:flex;align-items:center;gap:10px;overflow-wrap:normal;word-break:normal;margin-bottom:6px}
+.notifications-view .notification-heading h1 svg{color:var(--accent);flex-shrink:0}
+.notifications-view .notification-heading p{margin:0;line-height:1.55}
+.notifications-view .notification-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.notifications-view .notification-actions button{white-space:normal;min-height:40px}
+.notifications-view .notification-filter-heading{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.notifications-view .notification-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.notifications-view .notification-filters label,.notifications-view .notification-setting-grid label{display:grid;gap:5px;min-width:0}
+.notifications-view .notification-filters select,.notifications-view .notification-setting-grid select,.notifications-view .notification-setting-grid input{width:100%;min-width:0;max-width:100%}
+.notifications-view .notification-list{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.notifications-view .notification-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:12px;border:1px solid var(--line);border-radius:11px;padding:12px;min-width:0;background:var(--tile)}
+.notifications-view .notification-item.notification-unread{border-inline-start:3px solid var(--accent)}
+.notifications-view .notification-icon{padding:9px;display:grid;place-items:center;border:1px solid var(--line);background:var(--solid);border-radius:9px;flex-shrink:0;color:var(--accent)}
+.notifications-view .notification-warning .notification-icon,.notifications-view .notification-warning .notification-level{color:var(--warning,var(--warn,#e8ba6e))}
+.notifications-view .notification-error .notification-icon,.notifications-view .notification-error .notification-level{color:var(--danger,var(--bad,#f18b98))}
+.notifications-view .notification-title{display:flex;align-items:center;gap:8px;line-height:1.35;min-width:0}
+.notifications-view .notification-title strong{min-width:0;word-break:normal;overflow-wrap:anywhere}
+.notifications-view .notification-dot{height:8px;width:8px;background:var(--accent);border-radius:50%;flex:none}
+.notifications-view .notification-meta{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;color:var(--muted);font-size:12px;line-height:1.45;margin-top:8px}
+.notifications-view .notification-level{font-weight:750;color:var(--accent)}
+.notifications-view .notification-read{min-height:38px;white-space:normal;text-align:center;max-width:100%}
+.notifications-view .notification-empty{padding:24px 12px;display:grid;justify-items:center;gap:8px;color:var(--muted);text-align:center;line-height:1.5}
+.notifications-view .notification-empty svg{color:var(--accent)}
+.notifications-view .notification-setting-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.notifications-view .notification-settings-panel .notification-actions{margin-top:14px}
+.notifications-view button:focus-visible,.notifications-view select:focus-visible,.notifications-view input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:640px){
+ .notifications-view .notification-filters,.notifications-view .notification-setting-grid{grid-template-columns:minmax(0,1fr)}
+ .notifications-view .notification-item{grid-template-columns:auto minmax(0,1fr);gap:10px}
+ .notifications-view .notification-read{grid-column:2;justify-self:start}
+ .notifications-view .notification-heading h1{font-size:22px}
+ .notifications-view .notification-actions{width:100%}
+}
+.delivery-channel{padding:1rem 0;border-top:1px solid var(--border,#353535);display:grid;gap:.8rem;min-width:0}
+.delivery-field{display:flex;flex-direction:column;gap:.35rem;min-width:0}
+.delivery-field button{align-self:flex-start;}
+.delivery-channel summary{cursor:pointer;padding:.5rem 0}
+.delivery-settings{min-width:0}
