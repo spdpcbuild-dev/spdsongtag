@@ -47,7 +47,20 @@ test('generated YAML accepted by real Docker Compose config', {skip:process.env.
     assert.equal(v.target,input.libraries.length===1?'/music':'/music/'+input.libraries[i-1].alias);
     assert.equal(Boolean(v.read_only),!input.write);
    }
-   if(fixture==='multi')assert.equal(s.volumes[2].source,'/fixture/Albums $Archive');
+   // Compose serializes literal-dollar strings back into interpolation-safe form.
+   // Confirm the actual bind source via Docker inspect below.
+   if(fixture==='multi')assert.equal(s.volumes[2].source,'/fixture/Albums $$Archive');
   }
+  const actualInput={...sample,dataPath:path.join(tmp,'persist'),bindIp:'127.0.0.1',libraries:[{path:path.join(tmp,'My Music: FLAC'),alias:'flac'},{path:path.join(tmp,'Albums $Archive'),alias:'archive'}]};
+  for(const p of [actualInput.dataPath,...actualInput.libraries.map(x=>x.path)])fs.mkdirSync(p);
+  const f=path.join(tmp,'actual.yaml');fs.writeFileSync(f,generateCompose(actualInput,image).yaml);
+  const cmd=(...args)=>{const p=spawnSync('docker',args,{encoding:'utf8'});assert.equal(p.status,0,p.stderr);return p.stdout};
+  try{
+   cmd('compose','-p','songtag-generator-test','-f',f,'create','--pull','always');
+   const mounts=JSON.parse(cmd('inspect','spdsongtag','--format','{{json .Mounts}}'));
+   assert.equal(mounts.find(x=>x.Destination==='/music/archive').Source,actualInput.libraries[1].path);
+   assert.equal(mounts.find(x=>x.Destination==='/music/flac').Source,actualInput.libraries[0].path);
+   assert.equal(mounts.find(x=>x.Destination==='/music/archive').RW,true);
+  }finally{spawnSync('docker',['compose','-p','songtag-generator-test','-f',f,'down','--remove-orphans'],{encoding:'utf8'})}
  }finally{fs.rmSync(tmp,{recursive:true,force:true})}
 });
