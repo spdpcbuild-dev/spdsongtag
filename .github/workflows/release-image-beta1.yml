@@ -4,6 +4,7 @@ on:
     branches: [release-audit-0.7.6-beta.1]
 permissions:
   contents: read
+  actions: read
   packages: write
 concurrency:
   group: spdsongtag-0.7.6-beta.1-image
@@ -14,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 70
     env:
-      SOURCE_SHA: 1f7532007342bae747189644db7767eb7e8fc1a4
+      SOURCE_SHA: fc22b75fec1697fbc927f9b7c92bda828d32917d
       VERSION: 0.7.6-beta.1
       IMAGE: ghcr.io/spdpcbuild-dev/spdsongtag-beta
       SYFT_IMAGE: ghcr.io/anchore/syft:v1.54.1-debug-nonroot@sha256:89c24968906391cdfa5c8936564dd31eedcbcfd92d1b1740dc4b6755edc19d32
@@ -63,8 +64,11 @@ jobs:
             python -c 'import json,sys,tarfile; t=tarfile.open(sys.argv[1]); m=json.load(t.extractfile("manifest.json")); assert len(m)==1; c=json.load(t.extractfile(m[0]["Config"])); assert c["rootfs"]["diff_ids"]==json.load(open(sys.argv[2]))' "$RUNNER_TEMP/image-$arch.tar" "$RUNNER_TEMP/songtag-audit/rootfs-$arch.json"
             printf 'Audited local %s: identity=%s config=%s\n' "$arch" "$iid" "$(cat "$RUNNER_TEMP/songtag-audit/config-$arch")"
             docker run --rm --platform "linux/$arch" --network none --entrypoint python "$iid" -c 'import json,importlib.metadata as m; print(json.dumps(sorted([{"name":d.metadata.get("Name"),"version":d.version,"license":d.metadata.get("License-Expression") or d.metadata.get("License")} for d in m.distributions()],key=lambda x:x["name"]),indent=2))' > "$RUNNER_TEMP/songtag-audit/python-$arch.json"
-            docker run --rm --platform "linux/$arch" --network none --entrypoint dpkg-query "$iid" -W > "$RUNNER_TEMP/songtag-audit/debian-$arch.txt"
+            docker run --rm --platform "linux/$arch" --network none --entrypoint apk "$iid" info -vv > "$RUNNER_TEMP/songtag-audit/alpine-$arch.txt"
             chmod 644 "$RUNNER_TEMP/image-$arch.tar"
+            docker run --rm --platform "linux/$arch" --network none --entrypoint fpcalc "$iid" -version
+            docker tag "$local" spdsongtag:ci
+            DOCKER_DEFAULT_PLATFORM="linux/$arch" EXPECTED_ARCH="$arch" timeout --kill-after=20s 10m bash scripts/ci-container-smoke.sh
           done
           cp frontend/package-lock.json "$RUNNER_TEMP/songtag-audit/frontend-package-lock.json"
       - name: Generate SBOM and vulnerability reports with pinned isolated scanners
@@ -93,6 +97,23 @@ jobs:
             jq -e 'all(.matches[]; .vulnerability.severity != "Critical")' "$RUNNER_TEMP/songtag-audit/vulnerabilities-$arch.json" >/dev/null
             jq -e '.review_required | length==0' "$RUNNER_TEMP/songtag-audit/privacy-$arch.json" >/dev/null
           done
+      - name: Require full exact public beta CI before registry writes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/beta" --jq .object.sha)" = "$SOURCE_SHA"
+          run=""
+          for attempt in $(seq 1 36); do
+            run=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -b beta -c "$SOURCE_SHA" -e push --json databaseId --jq '.[0].databaseId // empty')
+            [[ -n "$run" ]] && break
+            sleep 5
+          done
+          [[ "$run" =~ ^[0-9]+$ ]]
+          timeout 1200 gh run watch "$run" -R "$GITHUB_REPOSITORY" --interval 20 >/dev/null
+          gh run view "$run" -R "$GITHUB_REPOSITORY" --json jobs,headSha,status > "$RUNNER_TEMP/songtag-audit/public-ci.json"
+          jq -e --arg sha "$SOURCE_SHA" '.headSha==$sha and .status=="completed" and ([.jobs[]|select(.name=="test" or .name=="container (amd64)" or .name=="container (arm64)")]|length==3 and all(.[];.conclusion=="success"))' "$RUNNER_TEMP/songtag-audit/public-ci.json" >/dev/null
+          jq -r '.jobs[]|[.name,.conclusion]|@tsv' "$RUNNER_TEMP/songtag-audit/public-ci.json"
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
