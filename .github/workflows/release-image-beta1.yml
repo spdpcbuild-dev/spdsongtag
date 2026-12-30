@@ -68,7 +68,7 @@ jobs:
             chmod 644 "$RUNNER_TEMP/image-$arch.tar"
             docker run --rm --platform "linux/$arch" --network none --entrypoint fpcalc "$iid" -version
             docker tag "$local" spdsongtag:ci
-            DOCKER_DEFAULT_PLATFORM="linux/$arch" EXPECTED_ARCH="$arch" timeout --kill-after=20s 10m bash scripts/ci-container-smoke.sh
+            GITHUB_SHA="$SOURCE_SHA" DOCKER_DEFAULT_PLATFORM="linux/$arch" EXPECTED_ARCH="$arch" timeout --kill-after=20s 10m bash scripts/ci-container-smoke.sh
           done
           cp frontend/package-lock.json "$RUNNER_TEMP/songtag-audit/frontend-package-lock.json"
       - name: Generate SBOM and vulnerability reports with pinned isolated scanners
