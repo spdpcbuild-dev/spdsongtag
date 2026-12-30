@@ -5,13 +5,17 @@ import pathlib
 import subprocess
 import tempfile
 import unittest
+import os
+from datetime import datetime
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
 import httpx
 from PIL import Image
 
 from fastapi.testclient import TestClient
 
 from spdsongtag.api import create_app
-from spdsongtag.automation import Automation, DEFAULT, write_setting
+from spdsongtag.automation import Automation, DEFAULT, next_scheduled, write_setting
 from spdsongtag.config import Config
 from spdsongtag.tags import read_audio, write_audio
 
@@ -187,6 +191,51 @@ class AutomationTest(unittest.TestCase):
         later = self.client.get("/api/automation").json()
         self.assertGreater(later["last_run"]["id"], first)
         self.assertEqual(later["report"]["changed"], 0)
+
+    def test_fixed_clock_schedule_persists_manual_run_and_pause(self):
+        self.make_files()
+        zone = ZoneInfo("Europe/Warsaw")
+        stamp = lambda day, hour, minute=0: datetime(2026, 12, day, hour, minute, tzinfo=zone).timestamp()
+        with patch.dict(os.environ, {"TZ": "Europe/Warsaw"}), patch("spdsongtag.automation.now", return_value=stamp(29, 1)):
+            config = self.config(enabled=True, start_time="03:30", apply_tags=False)
+            for bad in ("25:00", "3:30", "03:60", None, 330):
+                self.post("", {**config, "start_time": bad}, code=409)
+            status = self.post("", config)
+            self.assertEqual(status["next_run"], stamp(29, 3, 30))
+            self.assertEqual(status["schedule_timezone"], "Europe/Warsaw")
+            self.post("/play")
+            self.assertFalse(self.worker.run_next())
+            self.post("/run")
+            self.drain()
+            self.assertEqual(self.worker.automation.status()["next_run"], stamp(29, 3, 30))
+            self.post("/pause")
+            restarted = create_app(self.cfg, provider_factory=FixtureProvider, start_worker=False)
+            self.assertEqual(restarted.state.worker.automation.status()["settings"]["start_time"], "03:30")
+            self.assertTrue(restarted.state.worker.automation.status()["paused"])
+        with patch.dict(os.environ, {"TZ": "Europe/Warsaw"}), patch("spdsongtag.automation.now", return_value=stamp(29, 4)):
+            self.assertFalse(self.worker.run_next())
+            self.post("/play")
+            self.drain()
+            self.assertEqual(self.worker.automation.status()["next_run"], stamp(30, 3, 30))
+            self.post("", {**config, "tag_threshold": 80})
+            self.assertEqual(self.worker.automation.status()["next_run"], stamp(30, 3, 30))
+            self.post("", {**config, "enabled": False})
+            self.assertIsNone(self.worker.automation.status()["next_run"])
+
+    def test_clock_schedule_dst_and_missed_intervals(self):
+        zone = ZoneInfo("Europe/Warsaw")
+        def stamp(month, day, hour, minute=0, fold=0):
+            return datetime(2026, month, day, hour, minute, tzinfo=zone, fold=fold).timestamp()
+        with patch.dict(os.environ, {"TZ": "Europe/Warsaw"}):
+            policy = {**DEFAULT, "enabled": True, "start_time": "02:30"}
+            spring = next_scheduled(policy, stamp(3, 28, 4), stamp(3, 28, 2, 30))
+            self.assertEqual(spring, stamp(3, 29, 3, 30))
+            self.assertEqual(next_scheduled(policy, spring, spring), stamp(3, 30, 2, 30))
+            fall = next_scheduled(policy, stamp(10, 24, 4), stamp(10, 24, 2, 30))
+            self.assertEqual(fall, stamp(10, 25, 2, 30))
+            self.assertEqual(next_scheduled(policy, stamp(10, 25, 2, 30, fold=1), fall), stamp(10, 26, 2, 30))
+            self.assertEqual(next_scheduled({**policy, "interval_hours": 48}, stamp(12, 30, 4), stamp(12, 26, 2, 30)), datetime(2027, 1, 1, 2, 30, tzinfo=zone).timestamp())
+            self.assertEqual(next_scheduled({**policy, "interval_hours": 6}, stamp(12, 29, 14), stamp(12, 29, 2, 30)), stamp(12, 29, 14, 30))
 
     def manual_match(self):
         r = self.client.post("/api/jobs/scan", json={"match_after": True}, headers=self.headers)

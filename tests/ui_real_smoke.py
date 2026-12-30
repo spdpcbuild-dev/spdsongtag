@@ -260,10 +260,11 @@ def browser_test(browser,directory):
         page.get_by_role("spinbutton",name="Tagi i wydanie (od) %").fill("76")
         page.get_by_role("spinbutton",name="Okładki (od) %").fill("77")
         choose_scope(page,"Zakres automatyzacji")
+        page.get_by_label("Godzina rozpoczęcia",exact=True).fill("03:30")
         page.get_by_role("button",name="Zapisz ustawienia").click()
         expect(page.get_by_text("Ustawienia zapisane.",exact=True)).to_be_visible()
         settings=api(page,"/api/automation")["settings"]
-        assert settings["tag_threshold"]==76 and settings["cover_threshold"]==77 and not settings["apply_tags"] and not settings["apply_covers"]
+        assert settings["start_time"]=="03:30" and settings["tag_threshold"]==76 and settings["cover_threshold"]==77 and not settings["apply_tags"] and not settings["apply_covers"]
         page.get_by_role("button",name="SPDsongtag — Dashboard").click()
         resume=page.get_by_role("button",name="Wznów automatyzację")
         expect(resume).to_be_enabled();resume.click()
@@ -430,6 +431,7 @@ def browser_test(browser,directory):
         expect(page.get_by_role("button",name="Zastosuj pewne dopasowania")).to_be_disabled()
         assert api(page,"/api/dashboard")["files"]==5
         assert api(page,"/api/automation")["settings"]["tag_threshold"]==76
+        assert api(page,"/api/automation")["settings"]["start_time"]=="03:30"
         assert same_originals()
         context.close()
     assert not errors,errors

@@ -1,6 +1,9 @@
 """Persisted, opt-in orchestration of the existing single worker. Never renames or deletes audio."""
 import uuid
 import os
+import re
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .db import dumps, loads, now
 from .filesystem import SafetyError, directory_fd, discover, scope_prefix, within_scope
@@ -10,7 +13,7 @@ from .events import record_event
 from .capabilities import write_status
 
 DEFAULT = {
-    "enabled": False, "scopes": [], "excluded": [], "interval_hours": 24,
+    "enabled": False, "scopes": [], "excluded": [], "interval_hours": 24, "start_time": "",
     "match_enabled": True, "tag_threshold": 75, "margin": 10,
     "covers_enabled": True, "cover_threshold": 75,
     "apply_tags": False, "apply_covers": False, "overwrite": False, "fields": [],
@@ -40,6 +43,51 @@ CREATE TABLE IF NOT EXISTS automation_scan_stamps(
 ACTIVE = ("queued", "running", "paused", "cancelling")
 AUTO_SQL = "json_extract(params,'$.automation_run')"
 BOOL_KEYS = {k for k, v in DEFAULT.items() if isinstance(v, bool)}
+
+
+def schedule_zone():
+    """Use the container's TZ, not the browser's clock; UTC is the fallback."""
+    try:
+        return ZoneInfo(os.environ.get("TZ") or "UTC")
+    except (ZoneInfoNotFoundError, ValueError):
+        return ZoneInfo("UTC")
+
+
+def next_scheduled(policy, timestamp, previous=None):
+    """Fixed local start; day-based intervals retain wall time across DST.
+    Other intervals repeat in elapsed hours. Skip missed slots, not the clock phase.
+    An empty start time retains the legacy interval-from-start behavior.
+    """
+    if not policy["enabled"]:
+        return None
+    hours = policy["interval_hours"]
+    start = policy.get("start_time", "")
+    if not start:
+        return timestamp + hours * 3600 if previous is not None else timestamp
+    zone = schedule_zone()
+    hour, minute = map(int, start.split(":"))
+    local = datetime.fromtimestamp(timestamp, zone)
+    def slot(day):
+        # fold=0: first occurrence in autumn; a nonexistent spring time
+        # normalizes forward by the DST gap. Only one slot per local date.
+        return datetime(day.year, day.month, day.day, hour, minute,
+                        tzinfo=zone, fold=0).timestamp()
+    if previous is None:
+        candidate = slot(local.date())
+        return candidate if candidate > timestamp else slot(local.date() + timedelta(days=1))
+    if previous > timestamp:
+        return previous
+    if hours % 24:
+        seconds = hours * 3600
+        return previous + (int((timestamp - previous) // seconds) + 1) * seconds
+    day = datetime.fromtimestamp(previous, zone).date()
+    days = hours // 24
+    jumps = max(1, (local.date() - day).days // days)
+    candidate = slot(day + timedelta(days=jumps * days))
+    while candidate <= timestamp:
+        jumps += 1
+        candidate = slot(day + timedelta(days=jumps * days))
+    return candidate
 
 
 def read_setting(c, key, fallback):
@@ -136,6 +184,9 @@ class Automation:
             n = settings[key]
             if type(n) is not int or not lower <= n <= upper:
                 raise SafetyError("invalid_automation_settings")
+        start = settings["start_time"]
+        if not isinstance(start, str) or (start and not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", start)):
+            raise SafetyError("invalid_automation_settings")
         if not isinstance(settings["scopes"], list) or len(settings["scopes"]) > 32:
             raise SafetyError("invalid_scope")
         if not isinstance(settings["excluded"], list) or len(settings["excluded"]) > 100:
@@ -178,9 +229,13 @@ class Automation:
             runtime = self.runtime(c)
             settings = self.normalize(values, runtime["settings"])
             if settings != runtime["settings"]:
+                previous = runtime["settings"]
                 runtime["settings"] = settings
                 runtime["revision"] = uuid.uuid4().hex
-                runtime["next_run"] = now() if settings["enabled"] else None
+                # Preserve a configured clock schedule when editing unrelated rules.
+                timing_changed = any(settings[k] != previous[k] for k in ("enabled", "interval_hours", "start_time"))
+                if not settings["start_time"] or timing_changed or runtime["next_run"] is None:
+                    runtime["next_run"] = next_scheduled(settings, now())
                 # A changed scope or write policy cannot silently authorize an old queued action.
                 from .jobs import request_cancel
                 for job in c.execute(f"SELECT id FROM jobs WHERE {AUTO_SQL} IS NOT NULL AND state IN ('queued','paused','running')").fetchall():
@@ -199,7 +254,7 @@ class Automation:
                     raise SafetyError("select_scope")
                 runtime["paused"] = False
                 if runtime["settings"]["enabled"] and runtime["next_run"] is None:
-                    runtime["next_run"] = now()
+                    runtime["next_run"] = next_scheduled(runtime["settings"], now())
             elif action == "run":
                 if runtime["paused"]:
                     raise SafetyError("automation_paused")
@@ -226,12 +281,21 @@ class Automation:
             exclusions = [e for e in policy["excluded"] if inside(e, scope)]
             new_job(self.db, "scan", {"automation_run": run_id, "scope": "" if scope == "." else scope,
                                       "excluded": exclusions, "incremental": True, "match_after": False}, c=c)
-        runtime["next_run"] = now() + policy["interval_hours"] * 3600 if policy["enabled"] else None
+        timestamp = now()
+        previous = runtime["next_run"]
+        # A manual cycle before the next fixed slot must not move that slot.
+        if policy.get("start_time"):
+            runtime["next_run"] = next_scheduled(policy, timestamp, previous)
+        else:
+            runtime["next_run"] = next_scheduled(policy, timestamp, timestamp)
         return run_id
 
     def tick(self, c):
         runtime = self.runtime(c)
         settings = runtime["settings"]
+        if settings["enabled"] and settings.get("start_time") and runtime["next_run"] is None:
+            runtime["next_run"] = next_scheduled(settings, now())
+            write_setting(c, "automation", runtime)
         # Never interleave new automatic runs with existing queued/running work. Paused manual
         # tasks do not mutate files, but a paused automated run still prevents overlap.
         if (not runtime["paused"] and settings["enabled"] and settings["scopes"] and
@@ -249,6 +313,8 @@ class Automation:
         if not run or run["revision"] != runtime["revision"] or (runtime["paused"] and not allow_paused):
             raise SafetyError("automation_paused" if runtime["paused"] else "automation_policy_changed")
         policy = loads(run["policy"], {})
+        # Accept pre-update policy snapshots only with the legacy empty start time.
+        policy.setdefault("start_time", "")
         if policy != runtime["settings"]:
             raise SafetyError("automation_policy_changed")
         return policy
@@ -884,5 +950,6 @@ class Automation:
             "waiting_provider" if waiting else "running" if active else "idle" if runtime["settings"]["enabled"] else "disabled")
         return {"settings": runtime["settings"], "paused": runtime["paused"], "state": state,
                 "next_run": runtime["next_run"], "last_run": last,
+                "schedule_timezone": schedule_zone().key,
                 "active_jobs": [summarize(self.db, r) for r in active],
                 "report": self.report(last["id"] if last else None), **write_status(self.cfg)}

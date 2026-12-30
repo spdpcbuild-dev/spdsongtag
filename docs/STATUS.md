@@ -19,3 +19,9 @@ Wybrana baza: przypięty Python 3.12 Alpine 3.25 z aktualizacjami OS i minimalny
 Strona projektu (30.12.2026): Google Analytics 4 (`G-QG1DRV06T4`) wczytuje się dopiero po zgodzie; próbna wizyta widoczna w czasie rzeczywistym. Własność w Search Console zweryfikowana tagiem HTML; `sitemap.xml` (2 adresy) zgłoszona, pierwszy odczyt przez Google jeszcze nie nastąpił. Aplikacja nie ma telemetrii.
 
 Ulepszenie strony (30.12.2026): treść EN/PL z Markdown, opis bieżącego wydania z CHANGELOG.md; automatyczna przebudowa Pages na beta po zmianie treści i istniejącym zatwierdzonym prerelease. Lokalny generator Compose obsługuje jedną lub wiele ścieżek audio ze stałymi aliasami, katalog danych, porty, UID/GID, TZ, dozwolone hosty oraz jawny zapis/HTTPS. Domyślnie RO i wyłączony zapis; dane formularza nie są przesyłane. Siedem testów PASS, w tym rzeczywisty Compose config i bind mounty kontenera utworzonego bez uruchamiania; Chromium EN/PL × jasny/ciemny, mobile, prawidłowe/błędne wartości, schowek, pobieranie i zgoda GA4. CI dev 52812364829 oraz publikacja beta 52812537174 PASS; live HTML, JS, CSS i skrypty motywu/zgody zgodne bajtowo z buildem. Bez zmian wersji, wydania lub obrazu aplikacji.
+
+## Automation schedule update / Aktualizacja harmonogramu
+
+EN: Optional start time added, container TZ; pending verification and image refresh. Existing version remains 0.7.6-beta.1. No stable promotion.
+
+PL: Dodano opcjonalną godzinę rozpoczęcia w strefie TZ kontenera; testy i odświeżenie obrazu w toku. Wersja pozostaje 0.7.6-beta.1. Bez awansu stable.

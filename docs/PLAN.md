@@ -15,3 +15,9 @@ Wersja 0.7.6-beta.1 jest opublikowanym wydaniem testowym beta. Oddziel wydanie s
 Odbiór: testy syntetyczne i rzeczywista przeglądarka, skan i rozpoznawanie na kopii, ręczne przypisanie, okładki, zmiany nazw i cofanie; pauza/anulowanie i restart awaryjny; oba języki/motywy/mobile; połączenie z rzeczywistym dostawcą; audyt obrazów obu architektur, SBOM, licencje i podatności. Awans stable/main/latest wyłącznie po osobnym odbiorze. Publikacja kodu, pakietu i strony to oddzielne czynności. Przed stable: potwierdzić połączenie z MusicBrainz, odbiór właściciela na kopiach, aktualizować Starlette/FastAPI z pełną regresją, przejrzeć pozostałe High i obowiązki udostępnienia źródeł.
 
 Utrzymanie strony: źródło opisów produktu to `docs/website/content.en.md` i `content.pl.md`, a notatki bieżącego wydania pochodzą z pasującego wpisu `CHANGELOG.md`. Aktualizuj oba języki równolegle. Testuj generator Compose, wiele bibliotek i bezpiecznie kodowane ścieżki; beta Pages wdraża się automatycznie po testach i istnieniu zatwierdzonego prerelease.
+
+## Automation clock / Godzina automatyzacji
+
+EN: Verify persisted optional local start time, wall-clock daily intervals, DST, manual Run now, pause, restart and disabled legacy mode.
+
+PL: Zweryfikować trwałą opcjonalną godzinę lokalną, interwały całodobowe, zmianę czasu, Uruchom teraz, pauzę, restart i dotychczasowy tryb bez godziny.

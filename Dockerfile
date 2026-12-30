@@ -9,7 +9,7 @@ LABEL org.opencontainers.image.version="0.7.6-beta.1"
 ARG APP_UID=1000
 ARG APP_GID=1000
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/backend SPDTAG_STATIC_DIR=/app/frontend/dist SPDTAG_DATA_DIR=/data SPDTAG_MUSIC_DIR=/music SPDTAG_PORT=8080
-RUN apk upgrade --no-cache && apk add --no-cache --upgrade chromaprint ca-certificates 'krb5-libs>=1.22.5-r0' 'sqlite-libs>=3.54.1-r1' 'busybox>=1.38.0-r13' 'busybox-binsh>=1.38.0-r13' 'ssl_client>=1.38.0-r13' \
+RUN apk upgrade --no-cache && apk add --no-cache --upgrade chromaprint ca-certificates tzdata 'krb5-libs>=1.22.5-r0' 'sqlite-libs>=3.54.1-r1' 'busybox>=1.38.0-r13' 'busybox-binsh>=1.38.0-r13' 'ssl_client>=1.38.0-r13' \
     && addgroup -g "$APP_GID" spdtag && adduser -D -H -u "$APP_UID" -G spdtag -h /data -s /sbin/nologin spdtag \
     && mkdir -p /app /data /music && chown "$APP_UID:$APP_GID" /data /music
 WORKDIR /app
