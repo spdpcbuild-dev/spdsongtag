@@ -56,7 +56,12 @@ jobs:
             docker save "$iid" -o "$RUNNER_TEMP/image-$arch.tar"
             python docs/audit-local-image.py --archive "$RUNNER_TEMP/image-$arch.tar" --revision "$SOURCE_SHA" --version "$VERSION" --arch "$arch" > "$RUNNER_TEMP/songtag-audit/privacy-$arch.json"
             python -c 'import hashlib,json,sys,tarfile; t=tarfile.open(sys.argv[1]); m=json.load(t.extractfile("manifest.json")); assert len(m)==1; print("sha256:"+hashlib.sha256(t.extractfile(m[0]["Config"]).read()).hexdigest())' "$RUNNER_TEMP/image-$arch.tar" > "$RUNNER_TEMP/songtag-audit/config-$arch"
-            test "$(cat "$RUNNER_TEMP/songtag-audit/config-$arch")" = "$iid"
+            # Docker's containerd image store reports the OCI manifest digest as .Id,
+            # while the OCI config is a distinct content-addressed object.
+            [[ "$(cat "$RUNNER_TEMP/songtag-audit/config-$arch")" =~ ^sha256:[0-9a-f]{64}$ ]]
+            docker image inspect "$iid" --format '{{json .RootFS.Layers}}' > "$RUNNER_TEMP/songtag-audit/rootfs-$arch.json"
+            python -c 'import json,sys,tarfile; t=tarfile.open(sys.argv[1]); m=json.load(t.extractfile("manifest.json")); assert len(m)==1; c=json.load(t.extractfile(m[0]["Config"])); assert c["rootfs"]["diff_ids"]==json.load(open(sys.argv[2]))' "$RUNNER_TEMP/image-$arch.tar" "$RUNNER_TEMP/songtag-audit/rootfs-$arch.json"
+            printf 'Audited local %s: identity=%s config=%s\n' "$arch" "$iid" "$(cat "$RUNNER_TEMP/songtag-audit/config-$arch")"
             docker run --rm --platform "linux/$arch" --network none --entrypoint python "$iid" -c 'import json,importlib.metadata as m; print(json.dumps(sorted([{"name":d.metadata.get("Name"),"version":d.version,"license":d.metadata.get("License-Expression") or d.metadata.get("License")} for d in m.distributions()],key=lambda x:x["name"]),indent=2))' > "$RUNNER_TEMP/songtag-audit/python-$arch.json"
             docker run --rm --platform "linux/$arch" --network none --entrypoint dpkg-query "$iid" -W > "$RUNNER_TEMP/songtag-audit/debian-$arch.txt"
             chmod 644 "$RUNNER_TEMP/image-$arch.tar"
@@ -106,10 +111,16 @@ jobs:
             docker push "$remote" | tee "$RUNNER_TEMP/push-$arch.log"
             digest=$(awk '/digest: sha256:/ {for(i=1;i<NF;i++) if($i=="digest:") print $(i+1)}' "$RUNNER_TEMP/push-$arch.log")
             [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-            test "$(docker buildx imagetools inspect "$IMAGE@$digest" --raw | jq -er .config.digest)" = "$iid"
+            config=$(cat "$RUNNER_TEMP/songtag-audit/config-$arch")
+            test "$(docker buildx imagetools inspect "$IMAGE@$digest" --raw | jq -er .config.digest)" = "$config"
             docker pull --platform "linux/$arch" "$IMAGE@$digest"
-            test "$(docker image inspect "$IMAGE@$digest" --format '{{.Id}}')" = "$iid"
-            python docs/audit-local-image.py --image "$IMAGE@$digest" --revision "$SOURCE_SHA" --version "$VERSION" --arch "$arch" > "$RUNNER_TEMP/songtag-audit/registry-privacy-$arch.json"
+            docker image inspect "$IMAGE@$digest" --format '{{json .RootFS.Layers}}' > "$RUNNER_TEMP/songtag-audit/registry-rootfs-$arch.json"
+            cmp "$RUNNER_TEMP/songtag-audit/rootfs-$arch.json" "$RUNNER_TEMP/songtag-audit/registry-rootfs-$arch.json"
+            docker save "$IMAGE@$digest" -o "$RUNNER_TEMP/registry-image-$arch.tar"
+            python -c 'import hashlib,json,sys,tarfile; t=tarfile.open(sys.argv[1]); m=json.load(t.extractfile("manifest.json")); assert len(m)==1; print("sha256:"+hashlib.sha256(t.extractfile(m[0]["Config"]).read()).hexdigest())' "$RUNNER_TEMP/registry-image-$arch.tar" > "$RUNNER_TEMP/songtag-audit/registry-config-$arch"
+            test "$(cat "$RUNNER_TEMP/songtag-audit/registry-config-$arch")" = "$config"
+            python docs/audit-local-image.py --archive "$RUNNER_TEMP/registry-image-$arch.tar" --revision "$SOURCE_SHA" --version "$VERSION" --arch "$arch" > "$RUNNER_TEMP/songtag-audit/registry-privacy-$arch.json"
+            rm "$RUNNER_TEMP/registry-image-$arch.tar"
             printf '%s\n' "$digest" > "$RUNNER_TEMP/songtag-audit/manifest-$arch"
           done
           amd=$(cat "$RUNNER_TEMP/songtag-audit/manifest-amd64")
