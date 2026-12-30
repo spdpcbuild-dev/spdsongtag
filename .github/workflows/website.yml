@@ -14,6 +14,9 @@ on:
     branches: [dev, beta, prepare-public-beta-0.7.6]
     paths:
       - docs/website/**
+      - CHANGELOG.md
+      - README.md
+      - README.pl.md
       - frontend/package.json
       - LICENSE
       - NOTICE.md
@@ -35,6 +38,8 @@ jobs:
         with:
           node-version: 22
       - run: node docs/website/build.mjs && node docs/website/check.mjs
+      - name: Test Markdown content and generated multi-library Docker Compose
+        run: SPDTAG_COMPOSE_TEST=1 node --test docs/website/content.test.mjs docs/website/compose-generator.test.mjs
       - name: Render audited beta preview in four variants
         if: ${{ hashFiles('docs/website/assets/captures.json') != '' }}
         run: |
@@ -107,7 +112,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: check
-    if: ${{ github.repository == 'spdpcbuild-dev/spdsongtag' && github.event.repository.private == false && github.ref == 'refs/heads/beta' && github.event_name == 'workflow_dispatch' && inputs.publish && !inputs.capture }}
+    if: ${{ github.repository == 'spdpcbuild-dev/spdsongtag' && github.event.repository.private == false && github.ref == 'refs/heads/beta' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish && !inputs.capture)) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -21,6 +21,9 @@ for(const lang of ['en','pl']){
   }
  }
  assert.ok(html.includes('SPDsongtag v'+v));
+ assert.ok(html.includes('data-compose-generator')&&html.includes('data-compose-output')&&html.includes('compose-generator.mjs?v='));
+ assert.ok(html.includes('data-release-notes')&&html.includes('data-compose-action="copy"')&&html.includes('data-compose-action="download"'));
+ 
  // Google is contacted by the local script after consent, never by the HTML itself.
  assert.doesNotMatch(html,/googletagmanager|google-analytics/);
  assert.equal(/<meta name="google-site-verification" content="[\w-]{20,}">/.test(html),isPublic&&lang==='en','Search Console tag belongs to the public home page');
