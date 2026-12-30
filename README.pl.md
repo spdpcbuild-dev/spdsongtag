@@ -6,17 +6,17 @@
 
 Samodzielnie hostowane narzędzie do tagowania i organizacji biblioteki muzycznej.
 
-**0.7.6-beta.1 — pierwszy kandydat beta, nie wydanie stabilne.** Skan i dopasowanie MusicBrainz, okładki, podgląd, zapis i cofnięcie, ręczna organizacja i kontrolowana automatyzacja. Najpierw testuj na kopiach i weryfikuj każdą zmianę.
+**0.7.6-beta.1 — pierwsza publiczna beta, nie wydanie stabilne.** Skan i dopasowanie MusicBrainz, okładki, podgląd, zapis i cofnięcie, ręczna organizacja i kontrolowana automatyzacja. Najpierw testuj na kopiach i weryfikuj każdą zmianę.
 
-[Strona projektu](https://spdpcbuild-dev.github.io/spdsongtag/) · [Wydania](https://github.com/spdpcbuild-dev/spdsongtag/releases) · [Pakiet kontenerowy](https://github.com/users/spdpcbuild-dev/packages/container/package/spdsongtag-beta) · [Plan](docs/PLAN.md) · [Status](docs/STATUS.md) · [Gotowość wydania](docs/PUBLICATION_CHECKLIST.md) · [Bezpieczeństwo](SECURITY.md)
+[Strona projektu](https://spdpcbuild-dev.github.io/spdsongtag/pl/) · [Wydania](https://github.com/spdpcbuild-dev/spdsongtag/releases) · [Pakiet kontenerowy](https://github.com/users/spdpcbuild-dev/packages/container/package/spdsongtag-beta) · [Plan](docs/PLAN.md) · [Status](docs/STATUS.md) · [Gotowość wydania](docs/PUBLICATION_CHECKLIST.md) · [Bezpieczeństwo](SECURITY.md)
 
 ![Dashboard SPDsongtag (angielski, biblioteka syntetyczna; rzeczywisty zrzut 0.7.6-beta.1)](docs/website/assets/dashboard-en-dark.webp)
 
 [Licencja GPL-3.0-or-later](LICENSE) · [Noty zależności](NOTICE.md) · [☕ Buy me a coffee](https://buymeacoffee.com/spdpc) · [Designed by SPD PC](https://spdpc.pl/) · [SPD web](https://www.spdweb.pl/)
 
-## Instalacja Docker Compose (po publikacji)
+## Instalacja Docker Compose
 
-Obraz bety: `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.6-beta.1`. Pakiet będzie dostępny po odbiorze. Domyślna konfiguracja: dostęp lokalny, muzyka tylko do odczytu, zapis wyłączony.
+Obraz bety: `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.6-beta.1`. Pakiet publiczny, anonimowy pull zweryfikowany dla AMD64 i ARM64. [Wydanie i audyt SBOM](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.6-beta.1). Domyślna konfiguracja: dostęp lokalny, muzyka tylko do odczytu, zapis wyłączony.
 
 ```bash
 git clone -b beta https://github.com/spdpcbuild-dev/spdsongtag.git
@@ -26,7 +26,7 @@ docker compose pull
 docker compose up -d --wait
 ```
 
-Katalog danych musi być zapisywalny, a biblioteka czytelna dla UID/GID kontenera (domyślnie 1000). Wstaw do test-music wyłącznie kopie lub pliki testowe. Otwórz http://localhost:18787 po uruchomieniu kontenera. Przy nowej instalacji kreator GUI poprosi o nazwę użytkownika i hasło (12–256 znaków); bez tokenu i pliku hasła. Po utworzeniu konta kreator zostaje zablokowany. Istniejące instalacje z samym hasłem zachowują hasło i dane, uzyskując nazwę użytkownika `admin`. Hasło zapisane jako hash Argon2id. Nie wystawiaj nieskonfigurowanej instancji do niezaufanej sieci — pierwszy użytkownik z dostępem może utworzyć konto administratora. Jeśli pakiet beta nadal jest prywatny, zaloguj Docker z `read:packages`; publiczna dystrybucja jest odrębnym etapem. Domyślnie /music tylko do odczytu. Do testów zapisu na kopiach ustaw w lokalnym .env `SPDTAG_MOUNT_MODE=rw` i `SPDTAG_WRITE_ENABLED=true`, odtwórz kontener. Samo włączenie RW nie zmienia nazw ani nie uruchamia zapisów automatycznych. Organizacja nazw działa tylko po konfiguracji zakresu i podglądzie oraz osobnej zgodzie. Undo przechowuje pełne oryginały w /data/undo.
+Katalog danych musi być zapisywalny, a biblioteka czytelna dla UID/GID kontenera (domyślnie 1000). Wstaw do test-music wyłącznie kopie lub pliki testowe. Otwórz http://localhost:18787 po uruchomieniu kontenera. Przy nowej instalacji kreator GUI poprosi o nazwę użytkownika i hasło (12–256 znaków); bez tokenu i pliku hasła. Po utworzeniu konta kreator zostaje zablokowany. Istniejące instalacje z samym hasłem zachowują hasło i dane, uzyskując nazwę użytkownika `admin`. Hasło zapisane jako hash Argon2id. Nie wystawiaj nieskonfigurowanej instancji do niezaufanej sieci — pierwszy użytkownik z dostępem może utworzyć konto administratora. Logowanie do rejestru nie jest wymagane. Używaj zaufanego LAN/VPN; nie wystawiaj bezpośrednio do Internetu. Domyślnie /music tylko do odczytu. Do testów zapisu na kopiach ustaw w lokalnym .env `SPDTAG_MOUNT_MODE=rw` i `SPDTAG_WRITE_ENABLED=true`, odtwórz kontener. Samo włączenie RW nie zmienia nazw ani nie uruchamia zapisów automatycznych. Organizacja nazw działa tylko po konfiguracji zakresu i podglądzie oraz osobnej zgodzie. Undo przechowuje pełne oryginały w /data/undo.
 
 Domyślny port Compose jest dostępny tylko lokalnie; dla zaufanej sieci LAN ustaw SPDTAG_PORT i SPDTAG_ALLOWED_HOSTS jawnie w lokalnym `.env`. Prywatne bind mounty, ścieżki i dane infrastruktury pozostają wyłącznie w lokalnej konfiguracji; nie w Git ani w obrazie.  HTTPS przez proxy: SPDTAG_SECURE_COOKIE=true. Przykład [compose.yaml](compose.yaml). Nie wdrażaj jeszcze na bibliotece produkcyjnej.
 

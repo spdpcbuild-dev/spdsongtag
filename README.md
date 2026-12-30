@@ -6,7 +6,7 @@
 
 Self-hosted Music Library Tagger & Organizer.
 
-**0.7.6-beta.1 — first beta candidate, not a stable release.** Real metadata-only scanning, MusicBrainz album matching, artwork, preview, write and undo, manual library organization and controlled automation. Always review changes and test on copies before changing your library.
+**0.7.6-beta.1 — first public beta, not a stable release.** Real metadata-only scanning, MusicBrainz album matching, artwork, preview, write and undo, manual library organization and controlled automation. Always review changes and test on copies before changing your library.
 
 [Project page](https://spdpcbuild-dev.github.io/spdsongtag/) · [Releases](https://github.com/spdpcbuild-dev/spdsongtag/releases) · [Container package](https://github.com/users/spdpcbuild-dev/packages/container/package/spdsongtag-beta) · [Plan](docs/PLAN.md) · [Status](docs/STATUS.md) · [Release readiness](docs/PUBLICATION_CHECKLIST.md) · [Security](SECURITY.md)
 
@@ -14,9 +14,9 @@ Self-hosted Music Library Tagger & Organizer.
 
 [GPL-3.0-or-later license](LICENSE) · [Third-party notices](NOTICE.md) · [☕ Buy me a coffee](https://buymeacoffee.com/spdpc) · [Designed by SPD PC](https://spdpc.pl/) · [SPD web](https://www.spdweb.pl/)
 
-## Installation / Docker Compose (after publication)
+## Installation / Docker Compose
 
-Only use a separate test directory containing **copies** or synthetic audio. Do not mount the production library for write testing. The beta package is not available until the release is approved. The Compose image is `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.6-beta.1` and defaults to loopback, read-only music and disabled writes.
+Only use a separate test directory containing **copies** or synthetic audio. Do not mount the production library for write testing. The public beta package supports anonymous pulls on AMD64 and ARM64. [Audited prerelease and SBOM](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.6-beta.1). The Compose image is `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.6-beta.1` and defaults to loopback, read-only music and disabled writes.
 
 ```bash
 git clone -b beta https://github.com/spdpcbuild-dev/spdsongtag.git
@@ -26,7 +26,7 @@ docker compose pull
 docker compose up -d --wait
 ```
 
-Open http://localhost:18787 after the container is running. On a new installation, create the administrator in the web wizard with a username and password (12–256 characters); no setup token or password file. The wizard closes permanently once the account is created. Existing password-only installations migrate to username `admin` and retain their password and library data. The password is stored as an Argon2id hash. Do not expose an uninitialized instance to untrusted networks: the first visitor with access can create the administrator. The default Compose port binds to loopback; explicitly set `SPDTAG_PORT` and `SPDTAG_ALLOWED_HOSTS` in a local `.env` for trusted LAN/reverse proxy access. For HTTPS use `SPDTAG_SECURE_COOKIE=true`. If a beta package is still private, authenticate Docker with `read:packages`; public distribution is separately gated. No telemetry or audio streaming. Host paths and credentials belong only in the local deployment configuration, never the source or image.
+Open http://localhost:18787 after the container is running. On a new installation, create the administrator in the web wizard with a username and password (12–256 characters); no setup token or password file. The wizard closes permanently once the account is created. Existing password-only installations migrate to username `admin` and retain their password and library data. The password is stored as an Argon2id hash. Do not expose an uninitialized instance to untrusted networks: the first visitor with access can create the administrator. The default Compose port binds to loopback; explicitly set `SPDTAG_PORT` and `SPDTAG_ALLOWED_HOSTS` in a local `.env` for trusted LAN/reverse proxy access. For HTTPS use `SPDTAG_SECURE_COOKIE=true`. This beta requires no registry login. Use a trusted LAN or VPN; do not directly expose it to the Internet. No telemetry or audio streaming. Host paths and credentials belong only in the local deployment configuration, never the source or image.
 
 The default music mount is read-only. Scan and preview first. To test approved tag writes **on copies only**, set:
 
