@@ -11,7 +11,7 @@ test('real bilingual content and public/private variants',async()=>{
  const d=await loadContent(here,'0.7.6-beta.1',false);
  assert.equal(p.en.badge,'PUBLIC BETA');assert.equal(p.pl.badge,'PUBLICZNA BETA');
  assert.equal(d.en.badge,'PRIVATE DEVELOPMENT PREVIEW');assert.equal(p.en.features.length,6);
- assert.equal(p.pl.images.length,7);assert.equal(p.pl.releaseNotes.length,3);
+ assert.equal(p.pl.images.length,7);assert.ok(p.pl.releaseNotes.length>=3);assert.equal(p.pl.releaseNotes.length,p.en.releaseNotes.length);
  assert.ok(p.en.composeGenerator.title.includes('Docker Compose'));
 });
 test('editing Markdown changes the parsed copy; incomplete schema fails closed',()=>{
