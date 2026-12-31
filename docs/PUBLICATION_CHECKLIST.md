@@ -19,3 +19,19 @@
 - [x] Rzeczywiste zrzuty EN/PL jasny/ciemny, przeglądarkowy test responsywności, motywu i języka; wszystkie 28 wdrożonych zasobów zgodne z SHA-256. GitHub Pages działa.
 
 [Release / Wydanie](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.6-beta.1) · [Verification / Weryfikacja](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52801866889) · [Anonymous pull / Anonimowy pull](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52803543528) · [Pages](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52806476098)
+
+## English — 0.7.7-beta.1, published 2026-12-31
+- [x] 164 tests and real browser regression; exact source AMD64/ARM64 build + Compose smoke.
+- [x] Audit/SBOM, privacy and anonymous registry pulls; zero Critical, remaining advisory matches documented in STATUS.
+- [x] New approved prerelease, source tag and image index; previous release/index unchanged, no latest.
+- [x] Both site versions, four theme/language variants, all 28 live screenshot hashes verified.
+- [ ] Independent owner acceptance on copies and live MusicBrainz availability (HTTP 503 during CI); required before stable.
+
+## Polski — 0.7.7-beta.1, publikacja 31.12.2026
+- [x] 164 testy i rzeczywista przeglądarka, build AMD64/ARM64 i smoke Compose dokładnej rewizji.
+- [x] Audyt/SBOM, prywatność, anonimowe pobrania rejestru; zero Critical, pozostałe dopasowania w STATUS.
+- [x] Nowy zatwierdzony prerelease, tag kodu i indeks obrazu; poprzednie zachowane, bez latest.
+- [x] Obie wersje strony, cztery warianty motyw/język, wszystkie 28 hashy zrzutów live zweryfikowane.
+- [ ] Niezależny odbiór właściciela na kopiach i dostępność MusicBrainz (HTTP 503 w CI); przed stable.
+
+[Release / Wydanie](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.7-beta.1) · [CI](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52912715642) · [Audit / Audyt](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52912752538) · [Pages](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52914123052)
