@@ -110,6 +110,7 @@ const errorLabels:Record<string,[string,string]>={
  provider_response_too_large:['Odpowiedź dostawcy jest zbyt duża','Provider response too large'],
  acoustid_lookup_failed:['Wyszukiwanie AcoustID nie powiodło się','AcoustID lookup failed'],
  fingerprint_failed:['Nie udało się odczytać odcisku akustycznego','Acoustic fingerprint could not be read'],
+ album_deferred:['Album odłożony. Przywróć go do weryfikacji.','Album deferred. Resume review first.'],
  release_not_confirmed:['Niepotwierdzone wydanie albumu','Album release not confirmed'],
  release_type_unverified:['Niepotwierdzony typ wydania','Release type not verified'],
  release_conflict:['Konflikt wydania','Release conflict'],

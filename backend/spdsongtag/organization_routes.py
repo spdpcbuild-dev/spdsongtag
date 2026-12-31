@@ -71,9 +71,11 @@ def register_organization_routes(app, db, worker, logged, mutate):
         kind = "organize_undo" if undo else "organize"
         with db.connect(immediate=True) as c:
             placeholders = ",".join("?" for _ in ids)
-            rows = c.execute("SELECT id,album_id,state FROM organization_plans WHERE id IN (" + placeholders + ") ORDER BY created DESC,id DESC", ids).fetchall()
+            rows = c.execute("SELECT p.id,p.album_id,p.state,a.deferred FROM organization_plans p JOIN albums a ON a.id=p.album_id WHERE p.id IN (" + placeholders + ") ORDER BY p.created DESC,p.id DESC", ids).fetchall()
             if len(rows) != len(ids) or any(row["state"] != state for row in rows):
                 raise HTTPException(409, "plan_not_ready")
+            if not undo and any(row["deferred"] for row in rows):
+                raise HTTPException(409, "album_deferred")
             if not undo and len({row["album_id"] for row in rows}) != len(rows):
                 raise HTTPException(409, "multiple_album_plans")
             job_id = new_job(db, kind, {"confirmed": True}, [row["id"] for row in rows], c=c)

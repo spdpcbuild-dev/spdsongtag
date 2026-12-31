@@ -25,6 +25,7 @@ const organizerErrors:Record<string,[string,string]>={
  library_read_only:['Biblioteka jest zamontowana tylko do odczytu. Zmień tryb montowania, aby zapisywać.','Library mount is read-only. Change the mount mode before writing.'],
  library_permission_denied:['Proces nie ma prawa zapisu do katalogu biblioteki.','The process lacks write permission in the library directory.'],
  library_unavailable:['Biblioteka lub jej punkt montowania jest niedostępny.','The library or its mount is unavailable.'],
+ album_deferred:['Album odłożony. Przywróć go do weryfikacji.','Album deferred. Resume review first.'],
  release_not_confirmed:['Wydanie albumu niepotwierdzone. Najpierw dopasuj i zweryfikuj pełne wydanie.','Album release not confirmed. First match and verify the complete release.'],
  release_type_unverified:['Nieznany typ wydania. Dopasuj ponownie album.','Release type not verified. Match the album again.'],
  compilation_excluded:['Składanka — zmiana nazw jest wyłączona.','Compilation — renaming is excluded.'],

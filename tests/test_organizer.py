@@ -137,6 +137,23 @@ class OrganizerTest(unittest.TestCase):
             self.assertEqual(spy.call_count-before,1,"only the displayed page is replanned")
             self.org.cancel_preview_sort()
 
+    def test_deferred_album_never_renamed_by_existing_plan(self):
+        aid, files = self.album()
+        _, path, digest = files[0]
+        self.settings()
+        plan = self.preview(aid)
+        self.assertEqual(plan["state"], "ready")
+        with self.db.connect() as c:
+            c.execute("UPDATE albums SET deferred=1 WHERE id=?", (aid,))
+        self.assertEqual(self.org.preview(sort="recent",direction="desc",matched_only=True)["total"],0)
+        self.assertEqual(self.preview(aid)["error"],"album_deferred")
+        with self.assertRaisesRegex(SafetyError,"album_deferred"):
+            self.org.apply(plan["id"],{"confirmed":True})
+        self.assertEqual(sha(path),digest)
+        with self.db.connect() as c:
+            c.execute("UPDATE albums SET deferred=0 WHERE id=?", (aid,))
+        self.assertEqual(self.preview(aid)["state"],"ready")
+
     def test_recent_twenty_applied_albums_precede_pending(self):
         ids=[]
         for n in range(20):

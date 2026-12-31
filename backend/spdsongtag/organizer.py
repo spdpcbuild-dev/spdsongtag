@@ -503,6 +503,8 @@ class Organizer:
         return staging + final
 
     def _plan(self, album, settings, plan_id, source='matched'):
+        if album['deferred']:
+            raise SafetyError('album_deferred')
         if not valid_exclusions(settings):
             raise SafetyError("exclusion_outside_scope")
         if not (settings["rename_folders"] or settings["rename_files"]):
@@ -675,7 +677,7 @@ class Organizer:
         # Recognition, manual release selection and tag application all update
         # albums.updated; an ordinary unchanged scan does not. Keep matching and
         # rename eligibility separate: planning must still check every safety guard.
-        confirmed = "a.state IN ('matched','selected','partial','applied') AND a.selected IS NOT NULL AND a.version IS NOT NULL"
+        confirmed = "a.deferred=0 AND a.state IN ('matched','selected','partial','applied') AND a.selected IS NOT NULL AND a.version IS NOT NULL"
         if matched_only:
             where.append("(" + confirmed + ")")
         query = " FROM albums a WHERE " + " AND ".join(where)
@@ -703,9 +705,9 @@ class Organizer:
             # Preview outcomes and canonical names require checking real files.
             # Only one asynchronous read-only index pass at a time; retain small
             # sort keys, not thousands of plans. Replan only the visible page.
-            light = select.replace("SELECT a.*", "SELECT a.id,a.updated,a.state,a.version,a.selected")
+            light = select.replace("SELECT a.*", "SELECT a.id,a.updated,a.state,a.version,a.selected,a.deferred")
             candidates = self.db.all(light + query + " ORDER BY a.id", args)
-            signature = tuple((row["id"],row["updated"],row["state"],row["version"],row["selected"],row["indexed_files"]) for row in candidates)
+            signature = tuple((row["id"],row["updated"],row["state"],row["version"],row["selected"],row["deferred"],row["indexed_files"]) for row in candidates)
             def full(album_id):
                 return self.db.one(select + " FROM albums a WHERE a.id=?", (album_id,))
             def calculate(cache=None):
@@ -845,6 +847,8 @@ class Organizer:
         if not album or album["group_key"] != doc["group_"+suffix] or album["folder"] != doc["folder_"+suffix]:
             raise SafetyError("stale_plan")
         if not undo:
+            if album["deferred"]:
+                raise SafetyError("album_deferred")
             if album["version"]!=doc["version"] or album["selected"]!=doc["selected"]:
                 raise SafetyError("stale_plan")
             if doc.get("source","matched")=="tags":
