@@ -48,6 +48,6 @@ Ulepszenie strony (30.12.2026): treść EN/PL z Markdown, opis bieżącego wydan
 
 ## 0.7.7-beta DEV work / Prace DEV
 
-EN: Started 31 December 2026. Scope and acceptance in PLAN.md. Organizer, universal table sorting, review flow/deferred filtering and manual editing in progress; none accepted yet. Current published beta branch/image unchanged (0.7.6-beta.1). No owner-host changes.
+EN: Started 31 December 2026. Scope and acceptance in PLAN.md. Organizer, universal table sorting, review flow/deferred filtering and manual editing in progress; none accepted yet. Owner explicitly approved the new beta release at 06:58 CET; current published version 0.7.6-beta.1 remains in place until the new gates pass. No owner-host changes.
 
-PL: Rozpoczęto 31.12.2026. Zakres i kryteria odbioru w PLAN.md. Organizator, sortowanie tabel, weryfikacja/odłożone i ręczna edycja w toku; brak potwierdzonego odbioru. Publikowana beta/obraz pozostają 0.7.6-beta.1. Bez zmian hosta właściciela.
+PL: Rozpoczęto 31.12.2026. Zakres i kryteria odbioru w PLAN.md. Organizator, sortowanie tabel, weryfikacja/odłożone i ręczna edycja w toku; brak potwierdzonego odbioru. Właściciel o 06:58 CET jawnie zatwierdził nowe wydanie beta; dotychczasowe 0.7.6-beta.1 pozostaje do zaliczenia bramek nowej wersji. Bez zmian hosta właściciela.

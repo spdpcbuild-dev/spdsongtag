@@ -1,18 +1,18 @@
 # SPDsongtag — Changelog / Historia zmian
 
-## 0.7.7-beta.1 — development candidate / kandydat DEV
+## 0.7.7-beta.1 — public beta / publiczna beta
 
 ### English
 - Sortable result tables with independent persistent column and direction preferences.
 - Organizer prioritizes recently matched albums and integrates verified metadata/file naming.
 - Sequential review, deferred album filtering, and controlled manual album/track metadata and artwork editing.
-- Development candidate: existing public beta release/image remain unchanged; acceptance pending.
+- Separate beta prerelease, retaining prior version and rollback image; no stable promotion.
 
 ### Polski
 - Sortowalne tabele wyników z osobno zapamiętywaną kolumną i kierunkiem.
 - Organizator priorytetyzuje ostatnio dopasowane albumy i wykorzystuje zweryfikowane metadane do nazw.
 - Sekwencyjna weryfikacja, filtr odłożonych i kontrolowana ręczna edycja metadanych albumu/utworów i okładki.
-- Kandydat DEV: bieżąca publiczna beta/obraz pozostają bez zmian, odbiór w toku.
+- Osobne wydanie beta, poprzednia wersja i obraz wycofania zachowane; bez awansu stable.
 
 ## 0.7.6-beta.1 — public beta / publiczna beta
 

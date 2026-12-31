@@ -640,7 +640,7 @@ def probe_image(image_id, user, environment=None, workdir=None):
 
 
 def prepare_image(sha, repo, log, digest=None):
-    tagged = REPOSITORY + ("@" + digest if digest else ":dev-" + VERSION)
+    tagged = REPOSITORY + ("@" + digest if digest else ":" + VERSION)
     local = "spdsongtag:beta-" + sha
     pulled = command("docker", "pull", tagged, optional=True, log=log)
     if pulled is not None:

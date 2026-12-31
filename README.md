@@ -6,19 +6,17 @@
 
 Self-hosted Music Library Tagger & Organizer.
 
-> DEV: development candidate 0.7.7-beta.1; the published beta and its installation instructions below remain 0.7.6-beta.1 until separate acceptance. Follow [STATUS](docs/STATUS.md) for verified preview availability.
-
-**0.7.6-beta.1 — first public beta, not a stable release.** Real metadata-only scanning, MusicBrainz album matching, artwork, preview, write and undo, manual library organization and controlled automation. Always review changes and test on copies before changing your library.
+**0.7.7-beta.1 — public beta, not a stable release.** Real metadata-only scanning, MusicBrainz album matching, artwork, preview, write and undo, manual library organization and controlled automation. Always review changes and test on copies before changing your library.
 
 [Project page](https://spdpcbuild-dev.github.io/spdsongtag/) · [Releases](https://github.com/spdpcbuild-dev/spdsongtag/releases) · [Container package](https://github.com/users/spdpcbuild-dev/packages/container/package/spdsongtag-beta) · [Plan](docs/PLAN.md) · [Status](docs/STATUS.md) · [Release readiness](docs/PUBLICATION_CHECKLIST.md) · [Security](SECURITY.md)
 
-![SPDsongtag dashboard (English, synthetic library; actual 0.7.6-beta.1 capture)](docs/website/assets/dashboard-en-dark.webp)
+![SPDsongtag dashboard (English, synthetic library; actual 0.7.7-beta.1 capture)](docs/website/assets/dashboard-en-dark.webp)
 
 [GPL-3.0-or-later license](LICENSE) · [Third-party notices](NOTICE.md) · [☕ Buy me a coffee](https://buymeacoffee.com/spdpc) · [Designed by SPD PC](https://spdpc.pl/) · [SPD web](https://www.spdweb.pl/)
 
 ## Installation / Docker Compose
 
-Only use a separate test directory containing **copies** or synthetic audio. Do not mount the production library for write testing. The public beta package supports anonymous pulls on AMD64 and ARM64. [Audited prerelease and SBOM](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.6-beta.1). The Compose image is `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.6-beta.1` and defaults to loopback, read-only music and disabled writes.
+Only use a separate test directory containing **copies** or synthetic audio. Do not mount the production library for write testing. The public beta package supports anonymous pulls on AMD64 and ARM64. [Audited prerelease and SBOM](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.7-beta.1). The Compose image is `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.7-beta.1` and defaults to loopback, read-only music and disabled writes.
 
 ```bash
 git clone -b beta https://github.com/spdpcbuild-dev/spdsongtag.git

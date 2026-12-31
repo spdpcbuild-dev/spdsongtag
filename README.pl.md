@@ -6,19 +6,17 @@
 
 Samodzielnie hostowane narzędzie do tagowania i organizacji biblioteki muzycznej.
 
-> DEV: kandydat 0.7.7-beta.1; opublikowana beta i poniższa instalacja pozostają 0.7.6-beta.1 do osobnego odbioru. Dostępność zweryfikowanego podglądu: [STATUS](docs/STATUS.md).
-
-**0.7.6-beta.1 — pierwsza publiczna beta, nie wydanie stabilne.** Skan i dopasowanie MusicBrainz, okładki, podgląd, zapis i cofnięcie, ręczna organizacja i kontrolowana automatyzacja. Najpierw testuj na kopiach i weryfikuj każdą zmianę.
+**0.7.7-beta.1 — publiczna beta, nie wydanie stabilne.** Skan i dopasowanie MusicBrainz, okładki, podgląd, zapis i cofnięcie, ręczna organizacja i kontrolowana automatyzacja. Najpierw testuj na kopiach i weryfikuj każdą zmianę.
 
 [Strona projektu](https://spdpcbuild-dev.github.io/spdsongtag/pl/) · [Wydania](https://github.com/spdpcbuild-dev/spdsongtag/releases) · [Pakiet kontenerowy](https://github.com/users/spdpcbuild-dev/packages/container/package/spdsongtag-beta) · [Plan](docs/PLAN.md) · [Status](docs/STATUS.md) · [Gotowość wydania](docs/PUBLICATION_CHECKLIST.md) · [Bezpieczeństwo](SECURITY.md)
 
-![Dashboard SPDsongtag (angielski, biblioteka syntetyczna; rzeczywisty zrzut 0.7.6-beta.1)](docs/website/assets/dashboard-en-dark.webp)
+![Dashboard SPDsongtag (angielski, biblioteka syntetyczna; rzeczywisty zrzut 0.7.7-beta.1)](docs/website/assets/dashboard-en-dark.webp)
 
 [Licencja GPL-3.0-or-later](LICENSE) · [Noty zależności](NOTICE.md) · [☕ Buy me a coffee](https://buymeacoffee.com/spdpc) · [Designed by SPD PC](https://spdpc.pl/) · [SPD web](https://www.spdweb.pl/)
 
 ## Instalacja Docker Compose
 
-Obraz bety: `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.6-beta.1`. Pakiet publiczny, anonimowy pull zweryfikowany dla AMD64 i ARM64. [Wydanie i audyt SBOM](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.6-beta.1). Domyślna konfiguracja: dostęp lokalny, muzyka tylko do odczytu, zapis wyłączony.
+Obraz bety: `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.7-beta.1`. Pakiet publiczny, anonimowy pull zweryfikowany dla AMD64 i ARM64. [Wydanie i audyt SBOM](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.7-beta.1). Domyślna konfiguracja: dostęp lokalny, muzyka tylko do odczytu, zapis wyłączony.
 
 ```bash
 git clone -b beta https://github.com/spdpcbuild-dev/spdsongtag.git
