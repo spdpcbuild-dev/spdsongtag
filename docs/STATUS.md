@@ -70,6 +70,22 @@ Opublikowano 31.12.2026 po jawnej zgodzie właściciela, na domyślnej gałęzi 
 
 ## Organizer preview alignment / Wyrównanie podglądu organizatora
 
-EN: 31 December 2026: right-aligned Cancel preview with a separate progress bar and responsive gap. Version unchanged. Vite build passed; real browser and image gates pending on GitHub Actions. No changes to cancellation or write behavior.
+### English
 
-PL: 31.12.2026: przycisk Przerwij podgląd wyrównany do prawej krawędzi z odrębnym paskiem postępu i responsywnym odstępem. Wersja bez zmian. Build Vite PASS; testy przeglądarkowe i bramki obrazu oczekują w GitHub Actions. Bez zmiany anulowania i zapisu.
+31 December 2026: refreshed the published version 0.7.7-beta.1 without incrementing it. Cancel preview is right-aligned on desktop/mobile, with a gap from progress; the cancellation and write logic is unchanged.
+
+- Exact updated source: `1bb70e0d2cc4e0293d0e799efcec12cd1b610960`; current image `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.7-beta.1`, index `sha256:346fd93728bf8f63e0c5f472a1303c4f93418868f9e78338e8e90ac44b23a880`.
+- Original source release tag remains `74bc157cc5498bdae35fc00792fd3a7fb721f2f0`; before-refresh rollback image `sha256:eaf85d3c0999215302617dcd15c63eb02cad9fe856a34248ade62934da9f58e7` remains available by digest.
+- [CI](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52947737518): real browser geometry (PL/EN × light/dark × 320/390/600/1440), deterministic tests and AMD64/ARM64 passed. The first ARM64 Compose health check failed, then the exact revision passed on retry. Live MusicBrainz separate failure.
+- [Image audit](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52947796509): both architectures, privacy/SBOM, zero Critical gate, registry config/rootfs and anonymous pulls passed; existing prerelease notes and additional audit asset updated. No stable promotion.
+- [Product website](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52949299828): real Chrome EN/PL × dark/light checks, all 28 themed/localized assets and Pages publication passed. Independent live fetch unavailable in this check. [Guarded deployment](DEPLOYMENT-0.7.7-beta.1.md); owner runtime not verified.
+
+### Polski
+
+31.12.2026: odświeżono obraz 0.7.7-beta.1 bez zmiany wersji. Przycisk Przerwij podgląd po prawej z odstępem od paska postępu na komputerze i telefonie; logika anulowania i zapisu bez zmian.
+
+- Dokładny odświeżony kod: `1bb70e0d2cc4e0293d0e799efcec12cd1b610960`; obraz `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.7-beta.1`, indeks `sha256:346fd93728bf8f63e0c5f472a1303c4f93418868f9e78338e8e90ac44b23a880`.
+- Pierwotny tag wydania kodu pozostaje przy `74bc157cc5498bdae35fc00792fd3a7fb721f2f0`; poprzedni obraz do wycofania `sha256:eaf85d3c0999215302617dcd15c63eb02cad9fe856a34248ade62934da9f58e7` pozostaje dostępny po digescie.
+- [CI](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52947737518): geometria w rzeczywistej przeglądarce (PL/EN × jasny/ciemny × 320/390/600/1440), testy deterministyczne oraz AMD64/ARM64 PASS. Pierwszy test health Compose ARM64 nie przeszedł, ponowienie dokładnej rewizji PASS. Rzeczywisty MusicBrainz osobny FAIL.
+- [Audyt obrazu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52947796509): obie architektury, prywatność/SBOM, bramka zero Critical, konfiguracja/warstwy i anonimowe pobrania PASS; uzupełniono opis istniejącego prerelease i dodatkowy załącznik audytu. Bez awansu stable.
+- [Strona produktu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52949299828): rzeczywisty Chrome EN/PL × jasny/ciemny, 28 zrzutów lokalizowanych i publikacja Pages PASS. Niezależny odczyt strony live w tej kontroli niedostępny. [Chronione wdrożenie](DEPLOYMENT-0.7.7-beta.1.md); środowisko właściciela niepotwierdzone.
