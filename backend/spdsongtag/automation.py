@@ -369,6 +369,7 @@ class Automation:
     def protected(self, c, album_id):
         # Preserve manual edits and explicit Undo. Do not autonomously redo what the owner
         # reversed or use stale state after journal recovery conflicts.
+        if c.execute("SELECT 1 FROM albums WHERE id=? AND deferred=1",(album_id,)).fetchone():return True
         return bool(c.execute(
             """SELECT 1 FROM automation_owner_selections s WHERE s.album_id=?
               UNION ALL SELECT 1 FROM albums a JOIN files f ON f.group_key=a.group_key

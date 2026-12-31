@@ -286,7 +286,7 @@ class CoverManager:
         # An artwork source identifies a release, a release group, or just a local file.
         evidence=["existing_embedded" if source=="embedded" else "existing_folder" if source=="local" else
                   "exact_release_front" if source=="caa" else "release_group_only" if source in ("caa_group","fanart") else "linked_artwork"]
-        score={"embedded":80,"local":74,"caa":82,"caa_group":51,"fanart":47,"commons":32}[source]
+        score={"embedded":80,"local":74,"caa":82,"caa_group":51,"fanart":47,"commons":32,"manual":100}[source]
         if source=="local" and PurePosixPath(row["label"]).stem.lower() in ("front","cover","folder"):
             evidence.append("named_front");score+=3
         if source=="embedded":evidence.append("embedded_front")
@@ -302,7 +302,7 @@ class CoverManager:
             score+=3;evidence.append("high_resolution")
         elif min(row["width"],row["height"])>=500:
             score+=1;evidence.append("standard_resolution")
-        if source not in LOCAL and source!="caa":score=min(score,74)
+        if source not in LOCAL and source not in ("caa","manual"):score=min(score,74)
         if source=="caa" and not identity:
             score=min(score,74);evidence.append("edition_needs_review")
         # A local front is displayable, but without proof of exact edition it is not
@@ -412,7 +412,7 @@ class CoverManager:
         token=event_context.set({**event_context.get(),"album_id":album_id})
         try:
             with self.lock:
-                a=self.album(album_id);settings=self.settings();rows=[];errors={};deferred=[]
+                a=self.album(album_id);settings=self.settings();rows=self.db.all("SELECT * FROM cover_candidates WHERE album_id=? AND release_key=? AND source='manual'",(album_id,a["release_key"]));errors={};deferred=[]
                 for source in settings["sources"]:
                     if source not in settings["enabled"]:continue
                     try:rows.extend(self.collect(a,source,settings,refresh))
@@ -470,7 +470,7 @@ class CoverManager:
                         return (dimensions[0],data),{"kind":"existing","source":source,"width":dimensions[1],"height":dimensions[2]}
             except (OSError,ValueError,TypeError,SafetyError):continue
         chosen=self.db.one("SELECT * FROM cover_candidates WHERE album_id=? AND release_key=? AND chosen=1 ORDER BY touched DESC LIMIT 1",(album_id,a["release_key"]))
-        if chosen and chosen["source"] in settings["enabled"]:
+        if chosen and chosen["source"] in (*settings["enabled"],"manual"):
             img=self.image(chosen)
             if img:return img,info(chosen)
         rows=self.ranked(a,self.db.all("SELECT * FROM cover_candidates WHERE album_id=? AND release_key=?",
@@ -487,7 +487,7 @@ class CoverManager:
         if not ids:return {}
         ph=",".join("?" for _ in ids)
         settings=self.settings()
-        enabled=set(settings["enabled"])
+        enabled=set(settings["enabled"])|{"manual"}
         rows=self.db.all("SELECT a.id AS album_id, EXISTS(SELECT 1 FROM files f WHERE f.group_key=a.group_key AND f.missing=0 AND f.error IS NULL AND json_extract(f.tags,'$.has_cover')=1) AS embedded FROM albums a WHERE a.id IN ("+ph+")",ids)
         summaries={row["album_id"]:{"kind":"existing","source":"embedded"} for row in rows if row["embedded"] and "embedded" in enabled}
         candidates=self.db.all("SELECT c.* FROM cover_candidates c JOIN albums a ON a.id=c.album_id WHERE c.album_id IN ("+ph+") AND c.release_key=COALESCE(a.selected,'') AND c.chosen=1 ORDER BY c.touched DESC",ids)
@@ -536,7 +536,7 @@ class CoverManager:
         settings=self.settings();a=self.album(album_id)
         if ident:
             row=self.row(album_id,ident)
-            if not row or not row["chosen"] or row["source"] not in settings["enabled"]:return None
+            if not row or not row["chosen"] or row["source"] not in (*settings["enabled"],"manual"):return None
             return self.image(row)
         # Only stored exact-release front can be an implicit proposal. Local and group
         # images are visible but require explicit selection before applying.
@@ -548,11 +548,19 @@ class CoverManager:
             if img:return img
         return None
 
-    def choose(self,album_id,ident,*,expected_version=None,expected_selected=None,automatic=False):
+    def upload(self,album_id,data,replace=False):
+        with self.lock:
+            a=self.album(album_id)
+            row=self.put(a,"manual",data,"Manual upload","Owner supplied",self.settings())
+            if not row:raise SafetyError("cover_unavailable")
+            return self.choose(album_id,row["id"],replace_manual=replace)
+
+    def choose(self,album_id,ident,*,expected_version=None,expected_selected=None,automatic=False,replace_manual=False):
         import uuid
         with self.lock:
             a=self.album(album_id);row=self.row(album_id,ident)
-            if not row or row["source"] not in self.settings()["enabled"] or not self.image(row):raise SafetyError("cover_unavailable")
+            if not row or row["source"] not in (*self.settings()["enabled"],"manual") or not self.image(row):raise SafetyError("cover_unavailable")
+            if replace_manual and (automatic or row["source"]!="manual"):raise SafetyError("cover_unavailable")
             if automatic and not self.rank(a,row,self.settings())["auto_safe"]:raise SafetyError("cover_needs_review")
             # Atomically create a new proposal version; preserve valid outstanding tag proposals.
             with self.db.connect(immediate=True) as c:
@@ -569,9 +577,10 @@ class CoverManager:
                     old=loads(f["tags"],{});p=prev.get(f["id"])
                     if p and p["digest"]!=f["digest"]:raise SafetyError("stale_proposal")
                     new=loads(p["new"],{}) if p else {}
-                    new.pop("_cover_id",None)
-                    if not old.get("has_cover"):
+                    new.pop("_cover_id",None);new.pop("_replace_cover",None)
+                    if not old.get("has_cover") or replace_manual:
                         new["has_cover"]=True;new["_cover_id"]=ident;missing_count+=1
+                        if old.get("has_cover") and replace_manual:new["_replace_cover"]=True
                     else:new.pop("has_cover",None)
                     if not new:continue
                     c.execute("""INSERT INTO proposals(album_id,file_id,version,source,score,old,new,digest,mtime_ns,size)

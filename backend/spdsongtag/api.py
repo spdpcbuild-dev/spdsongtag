@@ -77,6 +77,10 @@ class Choose(BaseModel):
 class Manual(BaseModel):
     file_id: int
     changes: dict[str,str]=Field(max_length=30)
+class ManualAlbum(BaseModel):
+    changes: dict[str,str]=Field(min_length=1,max_length=30)
+class DeferAlbum(BaseModel):
+    deferred: bool
 class Apply(BaseModel):
     confirmed: bool
     album_ids: list[int]=Field(default_factory=list,max_length=1000)
@@ -195,7 +199,7 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
         files=db.one("SELECT COUNT(*) AS files,COALESCE(SUM(size),0) AS bytes,COUNT(DISTINCT format) AS formats FROM files WHERE missing=0 AND error IS NULL")
         stats=db.one("""SELECT COUNT(*) AS albums,COUNT(DISTINCT artist) AS artists,
           COALESCE(SUM(state IN ('matched','selected','applied','partial')),0) AS matched,
-          COALESCE(SUM(state='review'),0) AS review,
+          COALESCE(SUM(state='review' AND deferred=0),0) AS review,
           COALESCE(SUM(state='error'),0) AS errors,
           COALESCE(SUM(state IN ('pending','unmatched')),0) AS pending
           FROM albums a WHERE EXISTS(SELECT 1 FROM files f WHERE f.group_key=a.group_key AND f.missing=0 AND f.error IS NULL)""")
@@ -214,11 +218,12 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
                sort:str="recent",direction:Literal["asc","desc"]|None=None):
         where=["EXISTS(SELECT 1 FROM files f WHERE f.group_key=a.group_key AND f.missing=0 AND f.error IS NULL)"];args=[]
         if q:where.append("(instr(search_casefold(a.title),search_casefold(?))>0 OR instr(search_casefold(a.artist),search_casefold(?))>0 OR instr(search_casefold(a.folder),search_casefold(?))>0)");args.extend([q]*3)
-        if state=="matched_all":where.append("a.state IN ('matched','selected','applied','partial')")
-        elif state:where.append("a.state=?");args.append(state)
+        if state=="deferred":where.append("a.deferred=1")
+        elif state=="matched_all":where.append("a.deferred=0 AND a.state IN ('matched','selected','applied','partial')")
+        elif state:where.append("a.deferred=0 AND a.state=?");args.append(state)
         order=order_by(sort,direction,{"recent":"a.updated","title":"a.title COLLATE NOCASE","artist":"a.artist COLLATE NOCASE","score":"a.score","state":"a.state","folder":"a.folder COLLATE NOCASE","files":"files","formats":"formats COLLATE NOCASE"},"recent","desc","a.id")
         w=" AND ".join(where)
-        result=paginated(db,"""SELECT a.id,a.title,a.artist,a.folder,a.state,a.score,a.selected,
+        result=paginated(db,"""SELECT a.id,a.title,a.artist,a.folder,a.state,a.deferred,a.score,a.selected,
              (SELECT COUNT(*) FROM files f WHERE f.group_key=a.group_key AND f.missing=0 AND f.error IS NULL) AS files,
              (SELECT group_concat(DISTINCT format) FROM files f WHERE f.group_key=a.group_key AND f.missing=0 AND f.error IS NULL) AS formats
              FROM albums a WHERE """+w,"SELECT COUNT(*) AS n FROM albums a WHERE "+w,args,order,page,limit)
@@ -280,9 +285,8 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
     @app.post("/api/albums/{album_id}/choose",dependencies=[Depends(mutate)])
     def choose(album_id:int,body:Choose):
         return {"version":worker.choose(album_id,body.release_id)}
-    @app.post("/api/albums/{album_id}/manual",dependencies=[Depends(mutate)])
-    def manual(album_id:int,body:Manual):
-        if any(k not in BASE_FIELDS or len(v)>1000 or not v.strip() for k,v in body.changes.items()):raise HTTPException(400,"invalid_tag")
+    def validate_manual(body):
+        if not body.changes or any(k not in BASE_FIELDS or len(v)>1000 or not v.strip() for k,v in body.changes.items()):raise HTTPException(400,"invalid_tag")
         for k in ("track","tracktotal","disc","disctotal"):
             if k in body.changes and (not body.changes[k].isdigit() or not 1<=int(body.changes[k])<=65535):raise HTTPException(400,"invalid_tag")
         for k in ("date","originaldate"):
@@ -293,7 +297,46 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
                 parts=[int(x) for x in val.split("-")]
                 datetime.date(parts[0],parts[1] if len(parts)>1 else 1,parts[2] if len(parts)>2 else 1)
             except ValueError:raise HTTPException(400,"invalid_date")
+    @app.post("/api/albums/{album_id}/manual",dependencies=[Depends(mutate)])
+    def manual(album_id:int,body:Manual):
+        validate_manual(body)
         return {"version":worker.manual(album_id,body.file_id,body.changes)}
+    @app.post("/api/albums/{album_id}/manual-album",dependencies=[Depends(mutate)])
+    def manual_album(album_id:int,body:ManualAlbum):
+        validate_manual(body)
+        if set(body.changes) & {"title","track","track_id","recording_id"}:
+            raise HTTPException(400,"invalid_tag")
+        return {"version":worker.manual(album_id,None,body.changes)}
+    @app.post("/api/albums/{album_id}/defer",dependencies=[Depends(mutate)])
+    def defer_album(album_id:int,body:DeferAlbum):
+        with worker.mutation_lock,db.connect(immediate=True) as c:
+            if not c.execute("SELECT id FROM albums WHERE id=?",(album_id,)).fetchone():
+                raise HTTPException(404,"album_not_found")
+            if c.execute("""SELECT 1 FROM job_items i JOIN jobs j ON i.job_id=j.id JOIN proposals p ON CAST(p.id AS TEXT)=i.target
+                WHERE j.kind='apply' AND p.album_id=? AND i.state IN ('queued','running') AND j.state NOT IN ('completed','completed_with_errors','completed_with_skips','failed','cancelled')""",(album_id,)).fetchone():
+                raise HTTPException(409,"operation_in_progress")
+            c.execute("UPDATE albums SET deferred=? WHERE id=?",(int(body.deferred),album_id))
+        return {"deferred":body.deferred}
+    @app.get("/api/jobs/{job_id}/status",dependencies=[Depends(logged)])
+    def job_status(job_id:int):
+        row=db.one("SELECT * FROM jobs WHERE id=?",(job_id,))
+        if not row:raise HTTPException(404,"job_not_found")
+        return summarize(db,row)
+    @app.post("/api/albums/{album_id}/covers/upload",dependencies=[Depends(mutate)])
+    async def upload_cover(album_id:int,request:Request):
+        from .covers import MAX_IMAGE
+        from base64 import b64decode
+        body=bytearray()
+        async for part in request.stream():
+            body.extend(part)
+            if len(body)>MAX_IMAGE*4//3+128:raise HTTPException(413,"cover_unavailable")
+        try:
+            content=json.loads(body)
+            data=b64decode(content["data"],validate=True)
+        except (ValueError,TypeError,KeyError):raise HTTPException(400,"cover_unavailable")
+        with worker.mutation_lock:
+            return covers.upload(album_id,data,replace=content.get("replace") is True)
+
 
     @app.post("/api/jobs/scan",dependencies=[Depends(mutate)])
     def scan(body:Scan):
@@ -314,7 +357,7 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
         if body.all_certain and (body.album_ids or body.proposal_ids) or not (body.all_certain or body.album_ids or body.proposal_ids):
             raise HTTPException(400,"select_scope")
         if any(k not in (*BASE_FIELDS,"has_cover") for k in body.fields):raise HTTPException(400,"invalid_tag")
-        conditions=["p.version=a.version","p.applied=0","f.missing=0","a.state IN ('matched','selected','partial')"];args=[]
+        conditions=["p.version=a.version","p.applied=0","f.missing=0","a.deferred=0","NOT EXISTS(SELECT 1 FROM job_items i JOIN jobs j ON i.job_id=j.id WHERE j.kind='apply' AND CAST(p.id AS TEXT)=i.target AND i.state IN ('queued','running') AND j.state IN ('queued','running','paused','cancelling'))","a.state IN ('matched','selected','partial')"];args=[]
         if body.all_certain:conditions.append("a.state='matched'")
         if body.album_ids:conditions.append("a.id IN ("+",".join("?" for _ in body.album_ids)+")");args.extend(body.album_ids)
         if body.proposal_ids:conditions.append("p.id IN ("+",".join("?" for _ in body.proposal_ids)+")");args.extend(body.proposal_ids)

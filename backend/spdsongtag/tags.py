@@ -12,7 +12,7 @@ from mutagen.mp4 import MP4, MP4FreeForm, MP4Cover
 from mutagen.flac import FLAC, Picture
 from mutagen.oggvorbis import OggVorbis
 from mutagen.oggopus import OggOpus
-from base64 import b64encode
+from base64 import b64encode,b64decode
 
 EXTENSIONS = {".mp3",".flac",".m4a",".mp4",".ogg",".oga",".opus"}
 HINT_VERSION = 4
@@ -213,7 +213,18 @@ def _read_metadata(audio):
     return dict(tags={k:v for k,v in result.items() if v != ""},format=fmt,
                 length=length,bitrate=bitrate)
 
-def write_audio(obj, changes, cover=None, path_hint=None):
+def artwork_matches(obj, data, path_hint=None):
+    """Verify exact new embedded bytes, not just presence of an artwork tag."""
+    obj.seek(0)
+    audio=_load_audio(obj,path_hint)
+    t=audio.tags or {}
+    if isinstance(audio,MP3):pics=[bytes(x.data) for x in t.getall("APIC")]
+    elif isinstance(audio,MP4):pics=[bytes(x) for x in t.get("covr",[])]
+    elif isinstance(audio,FLAC):pics=[bytes(x.data) for x in audio.pictures]
+    else:pics=[bytes(Picture(b64decode(x)).data) for x in t.get("metadata_block_picture",[])]
+    return pics==[data]
+
+def write_audio(obj, changes, cover=None, path_hint=None, replace_artwork=False):
     audio = _load_audio(obj, path_hint)
     # Reject malformed/unsupported metadata before altering a single byte.
     try:
@@ -240,6 +251,7 @@ def write_audio(obj, changes, cover=None, path_hint=None):
                 a,b=changes.get(n,oldn),changes.get(total,oldt)
                 if a: t.setall(key,[cls(encoding=3,text=[a+("/"+b if b else "")])])
         if cover:
+            if replace_artwork:t.delall("APIC")
             t.add(APIC(encoding=3,mime=cover[0],type=3,desc="Front cover",data=cover[1]))
         version=3 if t.version[:2] == (2,3) else 4
         obj.seek(0)
@@ -261,7 +273,9 @@ def write_audio(obj, changes, cover=None, path_hint=None):
             if field in changes: t[key]=[changes[field]]
         if cover:
             pic=Picture();pic.type=3;pic.mime=cover[0];pic.desc="Front cover";pic.data=cover[1]
-            if isinstance(audio,FLAC): audio.add_picture(pic)
+            if isinstance(audio,FLAC):
+                if replace_artwork:audio.clear_pictures()
+                audio.add_picture(pic)
             else: t["metadata_block_picture"]=[b64encode(pic.write()).decode("ascii")]
         obj.seek(0)
         audio.save(obj)

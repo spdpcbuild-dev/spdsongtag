@@ -9,7 +9,7 @@ from .db import dumps,loads,now
 from .events import record_event
 from .capabilities import require_write_root, require_writable_directory
 from .filesystem import (SafetyError,parent_fd,regular_fd,identity,stored_identity,digest_file,check_entry,safe_file)
-from .tags import read_audio,write_audio
+from .tags import read_audio,write_audio,artwork_matches
 from .organization_identity import initialize_rebase, journal_rebase, refresh_applied_organization_plans
 
 def copy_bytes(src,dst):
@@ -32,7 +32,9 @@ def free_check(parent, data, size):
     elif free_parent<size+1024*1024 or free_data<size+1024*1024:raise SafetyError("insufficient_space")
 
 def proposed_fields(old,new):
-    return {k:v for k,v in new.items() if not k.startswith("_") and v!=old.get(k)}
+    fields={k:v for k,v in new.items() if not k.startswith("_") and v!=old.get(k)}
+    if new.get("_replace_cover") and new.get("_cover_id"):fields["has_cover"]=True
+    return fields
 
 def field_result(old,new,params,written,remaining=None):
     differences=proposed_fields(old,new)
@@ -119,8 +121,12 @@ class Operations:
                 new=loads(prior["new"],{})
                 current=loads(file["tags"],{})
                 pending=proposed_fields(current,new)
+                if new.get("_replace_cover") and loads(c.execute("SELECT fields FROM journal WHERE id=?",(operation["id"],)).fetchone()[0],{}).get("has_cover"):
+                    pending.pop("has_cover",None)
                 if pending and active and prior["version"]==active["version"]:
-                    if "has_cover" in pending and new.get("_cover_id"):pending["_cover_id"]=new["_cover_id"]
+                    if "has_cover" in pending and new.get("_cover_id"):
+                        pending["_cover_id"]=new["_cover_id"]
+                        if new.get("_replace_cover"):pending["_replace_cover"]=True
                     manual_fields=set(new.get("_manual_fields", [k for k in new if not k.startswith("_") and k!="has_cover"] if prior["source"]=="manual" else []))
                     if manual_fields & set(pending):pending["_manual_fields"]=sorted(manual_fields & set(pending))
                     c.execute("UPDATE proposals SET version=? WHERE id=?",("history-"+uuid.uuid4().hex,prior["id"]))
@@ -154,9 +160,9 @@ class Operations:
                 return field_result(old,new,params,loads(existing["fields"],{}),proposed_fields(loads(current["tags"],{}),new))
             raise SafetyError("operation_in_progress")
         proposal=self.db.one("""SELECT p.*, f.path,f.device,f.inode,f.missing,f.digest AS current_digest,f.size AS current_size,f.mtime_ns AS current_mtime,
-                 f.tags AS current_tags,a.version AS active_version FROM proposals p JOIN files f ON f.id=p.file_id JOIN albums a ON a.id=p.album_id WHERE p.id=?""",(proposal_id,))
+                 f.tags AS current_tags,a.version AS active_version,a.deferred AS album_deferred FROM proposals p JOIN files f ON f.id=p.file_id JOIN albums a ON a.id=p.album_id WHERE p.id=?""",(proposal_id,))
         if not proposal:raise SafetyError("stale_proposal")
-        if proposal["applied"]:raise SafetyError("stale_proposal")
+        if proposal["applied"] or proposal["album_deferred"]:raise SafetyError("stale_proposal")
         if proposal["missing"] or proposal["version"]!=proposal["active_version"] or proposal["digest"]!=proposal["current_digest"] or proposal["mtime_ns"]!=proposal["current_mtime"] or proposal["size"]!=proposal["current_size"]:
             raise SafetyError("stale_proposal")
         old=loads(proposal["old"],{});new=loads(proposal["new"],{})
@@ -168,7 +174,11 @@ class Operations:
         manual_fields=manual_fields if not params.get("automation_run") and not params.get("all_certain") and (params.get("album_ids") or params.get("proposal_ids")) else set()
         changes={k:v for k,v in proposed_fields(old,new).items() if k in requested and k!="has_cover" and (params.get("overwrite") or not old.get(k) or k in manual_fields)}
         cover=None
-        if "has_cover" in requested and new.get("has_cover") and not old.get("has_cover") and params.get("artwork"):
+        replace_artwork=bool(new.get("_replace_cover") and new.get("_cover_id") and not params.get("automation_run") and not params.get("all_certain") and (params.get("album_ids") or params.get("proposal_ids")))
+        if replace_artwork:
+            row=self.covers.row(proposal["album_id"],new["_cover_id"]) if self.covers else None
+            if not row or row["source"]!="manual":raise SafetyError("cover_unavailable")
+        if "has_cover" in requested and new.get("has_cover") and (not old.get("has_cover") or replace_artwork) and params.get("artwork"):
             if self.covers:
                 cover=self.covers.write_image(proposal["album_id"],new.get("_cover_id"))
                 if not cover:raise SafetyError("cover_not_cached")
@@ -194,15 +204,17 @@ class Operations:
                     fsync_dir(self.snapshots)
                     with self.db.connect(immediate=True) as c:
                         c.execute("""INSERT INTO journal(id,job_id,file_id,proposal_id,path,state,before_hash,snapshot,fields,created) VALUES(?,?,?,?,?,'prepared',?,?,?,?)""",
-                                  (op_id,job_id,proposal["file_id"],proposal_id,relative,proposal["digest"],snapshot,dumps({**changes,**({"has_cover":True} if cover else {})}),now()))
+                                  (op_id,job_id,proposal["file_id"],proposal_id,relative,proposal["digest"],snapshot,dumps({**changes,**({"has_cover":"replaced" if replace_artwork else True} if cover else {})}),now()))
                     recorded=True
                     fd=os.open(tempname,os.O_RDWR|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=parent)
                     with os.fdopen(fd,"r+b") as output:
                         copy_bytes(src,output)
-                        output.seek(0);write_audio(output,changes,cover,path_hint=relative)
+                        output.seek(0)
+                        if cover and replace_artwork:write_audio(output,changes,cover,path_hint=relative,replace_artwork=True)
+                        else:write_audio(output,changes,cover,path_hint=relative)
                         output.flush();os.fsync(output.fileno());output.seek(0)
                         readback=read_audio(output,path_hint=relative)["tags"]
-                        if any(readback.get(k)!=v for k,v in changes.items()) or (cover and not readback.get("has_cover")):raise SafetyError("readback_failed")
+                        if any(readback.get(k)!=v for k,v in changes.items()) or (cover and not artwork_matches(output,cover[1],path_hint=relative)):raise SafetyError("readback_failed")
                         # Do not silently lose ownership or special metadata privileges.
                         outstat=os.fstat(output.fileno())
                         if (outstat.st_uid,outstat.st_gid)!=(st.st_uid,st.st_gid):os.fchown(output.fileno(),st.st_uid,st.st_gid)
@@ -221,7 +233,9 @@ class Operations:
                     os.replace(tempname,name,src_dir_fd=parent,dst_dir_fd=parent);os.fsync(parent)
                     self._finish_apply({"id":op_id,"proposal_id":proposal_id,"file_id":proposal["file_id"],"path":relative,"after_hash":after})
                     written={**changes,**({"has_cover":True} if cover else {})}
-                    return field_result(old,new,params,written,proposed_fields(readback,new))
+                    remaining=proposed_fields(readback,new)
+                    if cover and replace_artwork:remaining.pop("has_cover",None)
+                    return field_result(old,new,params,written,remaining)
         except Exception as exc:
             # When state reached replacing, preserve data for recovery instead of claiming no write.
             if not replacing:
