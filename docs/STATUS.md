@@ -92,6 +92,22 @@ Opublikowano 31.12.2026 po jawnej zgodzie właściciela, na domyślnej gałęzi 
 
 ## Direct single-album save / Bezpośredni zapis albumu
 
-EN: 31 December 2026: Save and Save and next now submit only the selected proposals and fields with tag overwrite and artwork enabled. Existing embedded artwork retains its protection unless explicitly selected for replacement with the supported manual-upload flow. Bulk confirmation remains unchanged. Save and next advances only after verified completion; failure or skips keep the album open. CI pending; no image refresh yet.
+### English
 
-PL: 31.12.2026: Zapis i Zapisz i następny zlecają wyłącznie zaznaczone propozycje i pola z zapisem tagów oraz okładki. Istniejące okładki pozostają chronione, chyba że jawnie wybrano ich zastąpienie własnym plikiem. Potwierdzanie operacji masowych bez zmian. Zapisz i następny przechodzi dalej tylko po zweryfikowanym zapisie; błąd lub pominięcia pozostawiają bieżący album. CI oczekuje; obrazu jeszcze nie odświeżono.
+31 December 2026: Save and Save and next now submit only selected proposals/fields, with tag overwrite and artwork enabled, without a second modal. Existing artwork remains protected unless explicitly selected for replacement with the supported manual-upload flow. Bulk confirmation remains unchanged. Write failure or skips keep the album open; Save and next advances only after verified completion.
+
+- Exact updated source: `dd1f3df9a2400878b7f626a6d54dccb2feaee77b`; current image `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.7-beta.1`, index `sha256:811d41b52c3e6b9227c1009426449aa3af8dc5ab6e3e68b657b0772f85f31b6d`.
+- Original source release tag remains `74bc157cc5498bdae35fc00792fd3a7fb721f2f0`; before-refresh rollback image `sha256:346fd93728bf8f63e0c5f472a1303c4f93418868f9e78338e8e90ac44b23a880` remains available by digest.
+- [CI](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52951620480): deterministic tests, real desktop/mobile browser direct save and review; AMD64/ARM64 PASS. Live MusicBrainz separate failure.
+- [Image audit](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52951656740): both architectures, privacy/SBOM, zero Critical gate, registry config/rootfs and anonymous pulls passed on retry after the first ARM64 Compose health test failed. Existing prerelease notes and additional audit asset updated. No stable promotion.
+- [Product website](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52953720783): real Chrome EN/PL × dark/light checks, all 28 themed/localized assets and Pages publication passed. [Guarded deployment](DEPLOYMENT-0.7.7-beta.1.md); owner runtime not verified.
+
+### Polski
+
+31.12.2026: Zapis i Zapisz i następny zlecają tylko zaznaczone propozycje/pola z zapisem tagów oraz okładki, bez dodatkowego okna. Istniejące okładki pozostają chronione, chyba że jawnie wybrano ich zastąpienie własnym plikiem. Potwierdzanie operacji masowych bez zmian. Błąd lub pominięcia pozostawiają bieżący album; Zapisz i następny przechodzi dalej tylko po zweryfikowanym zapisie.
+
+- Dokładny odświeżony kod: `dd1f3df9a2400878b7f626a6d54dccb2feaee77b`; obraz `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.7-beta.1`, indeks `sha256:811d41b52c3e6b9227c1009426449aa3af8dc5ab6e3e68b657b0772f85f31b6d`.
+- Pierwotny tag wydania kodu pozostaje przy `74bc157cc5498bdae35fc00792fd3a7fb721f2f0`; poprzedni obraz do wycofania `sha256:346fd93728bf8f63e0c5f472a1303c4f93418868f9e78338e8e90ac44b23a880` pozostaje dostępny po digescie.
+- [CI](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52951620480): testy deterministyczne, rzeczywisty zapis bez okna i weryfikacja desktop/mobile; AMD64/ARM64 PASS. MusicBrainz live osobny FAIL.
+- [Audyt obrazu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52951656740): obie architektury, prywatność/SBOM, bramka zero Critical, konfiguracja/warstwy i anonimowe pobrania PASS po ponowieniu testu health Compose ARM64. Uzupełniono opis istniejącego prerelease i załącznik audytu. Bez awansu stable.
+- [Strona produktu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52953720783): rzeczywisty Chrome EN/PL × jasny/ciemny, 28 zrzutów lokalizowanych i publikacja Pages PASS. [Chronione wdrożenie](DEPLOYMENT-0.7.7-beta.1.md); środowisko właściciela niepotwierdzone.
