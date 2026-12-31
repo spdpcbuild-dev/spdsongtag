@@ -32,7 +32,7 @@ Ulepszenie strony (30.12.2026): treść EN/PL z Markdown, opis bieżącego wydan
 - [Exact source CI](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857224795): deterministic tests and AMD64/ARM64 container smoke passed; separate live-catalog failed. Local tests: 155 passed, one skipped (Docker unavailable), real Chromium and Vite passed.
 - [Refresh audit](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857710609): both images built, Compose smoke, SBOM, privacy and zero Critical gate passed; anonymous registry re-pulls and refreshed version tag verified. Existing prerelease notes and audit asset updated. No stable/main/latest promotion.
 - 28 real synthetic screenshots recaptured and validated in EN/PL × dark/light; local site check passed. [Beta Pages](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52862960616) and [dev check](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52862963644) passed (including real browser checks in four variants). Live EN/PL verified 31 December 2026: updated release notes visible; all 28 image URLs returned HTTP 200 and SHA-256 matched the exact repository capture manifest.
-- Existing installation: use the [guarded refresh instructions](DEPLOYMENT-REFRESH-0.7.6-beta.1.md). No owner-host deployment verified for this refresh.
+- Existing installation: use the [guarded refresh instructions](DEPLOYMENT-REFRESH-0.7.6-beta.1.md). Owner reported the new setting visible after updating on 31 December 2026; no independent running digest inspection.
 
 ### Polski
 
@@ -44,4 +44,10 @@ Ulepszenie strony (30.12.2026): treść EN/PL z Markdown, opis bieżącego wydan
 - [CI dokładnej rewizji](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857224795): testy deterministyczne oraz kontenery AMD64/ARM64 PASS; osobny test live-catalog FAIL. Lokalnie 155 PASS, jeden pominięty (brak Dockera), rzeczywisty Chromium i Vite PASS.
 - [Audyt odświeżenia](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857710609): oba obrazy, smoke Compose, SBOM, prywatność, bramka zero Critical, anonimowe pobrania i tag odświeżony PASS. Uzupełniono opis istniejącego prerelease i załącznik audytu. Bez awansu stable/main/latest.
 - Wykonano i sprawdzono 28 rzeczywistych syntetycznych zrzutów EN/PL × jasny/ciemny; test lokalny strony PASS. [Publikacja beta Pages](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52862960616) i [test dev](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52862963644) PASS (w tym rzeczywista przeglądarka, cztery warianty). Strona live EN/PL sprawdzona 31.12.2026: nowy opis wydania widoczny, wszystkie 28 zrzutów HTTP 200 i SHA-256 zgodny z manifestem dokładnej rewizji.
-- Istniejąca instalacja: [zabezpieczona instrukcja aktualizacji](DEPLOYMENT-REFRESH-0.7.6-beta.1.md). Nie potwierdzono wdrożenia odświeżenia na hoście właściciela.
+- Istniejąca instalacja: [zabezpieczona instrukcja aktualizacji](DEPLOYMENT-REFRESH-0.7.6-beta.1.md). Właściciel potwierdził 31.12.2026 widoczność nowego ustawienia po aktualizacji; niezależnie nie zweryfikowano digestu działającego kontenera.
+
+## 0.7.7-beta DEV work / Prace DEV
+
+EN: Started 31 December 2026. Scope and acceptance in PLAN.md. Organizer, universal table sorting, review flow/deferred filtering and manual editing in progress; none accepted yet. Current published beta branch/image unchanged (0.7.6-beta.1). No owner-host changes.
+
+PL: Rozpoczęto 31.12.2026. Zakres i kryteria odbioru w PLAN.md. Organizator, sortowanie tabel, weryfikacja/odłożone i ręczna edycja w toku; brak potwierdzonego odbioru. Publikowana beta/obraz pozostają 0.7.6-beta.1. Bez zmian hosta właściciela.

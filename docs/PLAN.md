@@ -21,3 +21,29 @@ Utrzymanie strony: źródło opisów produktu to `docs/website/content.en.md` i 
 EN: Implemented and verified optional persisted local start time, DST, manual Run now, pause, restart and disabled legacy mode in 0.7.6-beta.1 refresh. [Source CI](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857224795) and [image audit](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857710609) passed deterministic and image gates; live catalog remains uncertified. Next: owner acceptance on copies, including scheduled starts and pause/resume, before stable promotion.
 
 PL: W odświeżeniu 0.7.6-beta.1 wdrożono i zweryfikowano trwałą opcjonalną godzinę lokalną, zmianę czasu, „Uruchom teraz”, pauzę, restart i dotychczasowy tryb bez godziny. [CI kodu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857224795) oraz [audyt obrazu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52857710609) zaliczyły testy deterministyczne i bramki obrazu; rzeczywisty katalog nadal niepotwierdzony. Następnie odbiór właściciela na kopiach, w tym start harmonogramu i pauza/wznowienie, przed awansem stable.
+
+## 0.7.7-beta — library workflow / Obsługa biblioteki
+
+### English
+
+Planned on DEV; keep the beta branch and its published image 0.7.6-beta.1 unchanged until separate acceptance. No stable promotion.
+
+1. Every meaningful results-table column supports ascending and descending sorting across the full filtered dataset before pagination; active column highlighted with direction, independently persisted per table across sessions. Desktop and mobile parity. Cover controls / actions are not data columns.
+2. Organizer: correct all sortable columns and recent-matches filtering/order. A successful recognized/selected/applied album and artwork/tag changes must be reflected in the organizer; use verified local or selected metadata and configured templates. Preserve identity, collision preflight, explicit preview/apply, cancellation and reversible rename.
+3. Review queue: top actions Save and next (advance only after confirmed successful save; on error stay on same album), Defer for now (no tag/file mutation; persist reversible deferred state and advance). Preserve current filtering, sort and search; avoid missed rows as the queue shrinks. Desktop and mobile.
+4. Extend existing Library → Albums status dropdown with Deferred, not a new page. Verify all real states (all, pending, confident matches, matched, review, selected, applied, partial, unmatched, error, deferred). Filter whole library, combination with search/sorting and pagination; keep label readable on narrow screens. Deferred albums remain reviewable and reinstatable.
+5. Controlled album-wide + per-track editable ID3-equivalent fields and own cover upload. Reuse existing preview, apply, write-capability, history and Undo with real field-level provenance, no automatic overwrites. Validate upload type/size, protect path and file identity, test partial failure and Undo after rename.
+
+Acceptance: synthetic fixtures only (silent audio and generated test covers), deterministic and actual browser tests desktop/mobile EN/PL × light/dark, large paginated lists, persistence across reload/login, 20-album sequential review and organizer visibility, defer/reinstate, edits, failed save, undo and cancellation/regression; both architecture image smoke and privacy/SBOM/vulnerability audit. Update release docs and real localized product screenshots before publication. DEV preview only until explicit beta promotion.
+
+### Polski
+
+Plan na DEV; gałąź beta i opublikowany obraz 0.7.6-beta.1 pozostają bez zmian do osobnego odbioru. Bez awansu stable.
+
+1. Każda kolumna danych tabel wyników: sortowanie rosnąco/malejąco całego wyfiltrowanego zbioru przed stronicowaniem; wyróżnienie kolorem i strzałką kierunku. Trwałe niezależne ustawienie każdej tabeli między sesjami, desktop/mobile. Przyciski operacji nie są kolumną danych.
+2. Organizator: działające sortowanie, filtr i kolejność ostatnio dopasowanych albumów. Udane rozpoznanie/wybór/zapis tagów i okładek widoczne w organizatorze; wykorzystanie zweryfikowanych metadanych i szablonów użytkownika. Zachować identyfikację plików, kontrolę kolizji, jawny podgląd/zapis, anulowanie i cofanie rename.
+3. Weryfikacja: u góry „Zapisz i następny” (dalej dopiero po potwierdzonym zapisie; błąd pozostawia bieżący album) oraz „Odłóż teraz” (bez zmiany tagów/plików, trwałe odwracalne odłożenie i następny album). Zachować filtr, sortowanie i wyszukiwanie, nie pomijać wierszy przy kurczącej się kolejce. Desktop/mobile.
+4. W istniejącej Biblioteka → Albumy lista rozwijana statusów z „Odłożone”, bez osobnej strony. Sprawdzić wszystkie rzeczywiste kategorie: wszystkie, oczekujące, pewne dopasowania, dopasowane, do weryfikacji, wybrane wydanie, zapisane, częściowo zapisane, nierozpoznane, błąd, odłożone. Filtrowanie całej biblioteki wraz z wyszukiwaniem/sortowaniem i stronami; pełna nazwa filtra na telefonie. Odłożone nadal dostępne do ręcznej weryfikacji/przywrócenia.
+5. Kontrolowana edycja metadanych całego albumu i utworów oraz własna okładka. Ten sam podgląd, zapis, uprawnienie do zapisu, historia i cofanie; jawne pochodzenie pól, bez samoczynnego nadpisywania. Walidacja pliku okładki, bezpieczeństwo ścieżki i identyfikacji, test częściowego błędu i cofania po rename.
+
+Odbiór: wyłącznie dane syntetyczne (cisza i testowe okładki), testy deterministyczne oraz rzeczywista przeglądarka desktop/mobile EN/PL × jasny/ciemny; duże stronicowane listy, odtworzenie ustawień po relogu/reload, sekwencja 20 albumów i widoczność w organizatorze, odłożenie/przywrócenie, edycja, błąd zapisu, cofnięcie, anulowanie i regresja; smoke obu architektur oraz audyt prywatności/SBOM/podatności. Aktualizacja dokumentacji i rzeczywistych zrzutów lokalizowanych przed publikacją. Tylko preview DEV do jawnej zgody na awans beta.
