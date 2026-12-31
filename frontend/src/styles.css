@@ -292,9 +292,9 @@ button.nav.active{background:var(--hover);color:var(--accent);border-color:var(-
  .responsive thead,.diff thead{display:block;width:100%;margin-bottom:9px}
  .responsive thead tr,.diff thead tr{display:flex;flex-wrap:wrap;gap:5px;border:0;padding:0;background:none;align-items:center}
  .responsive thead th,.diff thead th{display: none}
- .responsive thead th:has(button.sorthead),.responsive thead th:has(input[type=checkbox]){display:inline-flex;gap:5px;align-items:center;min-width:0;max-width:100%;border:1px solid var(--line);border-radius:7px;background:var(--tile);padding:3px 6px}
+ .responsive thead th:has(button.sorthead),.diff thead th:has(button.sorthead),.responsive thead th:has(input[type=checkbox]){display:inline-flex;gap:5px;align-items:center;min-width:0;max-width:100%;border:1px solid var(--line);border-radius:7px;background:var(--tile);padding:3px 6px}
  .responsive thead th:has(input[type=checkbox]){min-height:35px}
- .responsive thead th:has(button.sorthead) button{font-size:11px;min-height:29px;white-space:normal;text-align:left}
+ .responsive thead th:has(button.sorthead) button,.diff thead th:has(button.sorthead) button{font-size:11px;min-height:29px;white-space:normal;text-align:left}
  .responsive tbody,.diff tbody{display:grid;gap:9px}
  .responsive tbody tr,.diff tbody tr{background:var(--tile);border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;min-width:0}
  .responsive tbody tr:hover td,.diff tbody tr:hover td{background:none}

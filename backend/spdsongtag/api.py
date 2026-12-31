@@ -32,6 +32,17 @@ def order_by(sort, direction, allowed, default, default_direction='asc', tie='id
     order = direction or (default_direction if sort == default else 'asc')
     return f'{column} {order.upper()}, {tie} ASC'
 
+def target_order(kind,target):
+    # Both parameters are internal SQL expressions, never request text.
+    # JobTarget renders album title first, then path; use that same primary label.
+    return f"""COALESCE(CASE
+      WHEN {kind}='scan' THEN CASE WHEN {target} LIKE '!directory:%' THEN substr({target},12) ELSE {target} END
+      WHEN {kind} IN ('match','auto_cover') THEN (SELECT COALESCE(NULLIF(a.title,''),a.folder) FROM albums a WHERE a.id={target})
+      WHEN {kind}='apply' THEN (SELECT COALESCE(NULLIF(a.title,''),f.path) FROM proposals p JOIN albums a ON a.id=p.album_id JOIN files f ON f.id=p.file_id WHERE p.id={target})
+      WHEN {kind}='undo' THEN (SELECT COALESCE(NULLIF(a.title,''),f.path,jr.path) FROM journal jr LEFT JOIN files f ON f.id=jr.file_id LEFT JOIN albums a ON a.group_key=f.group_key WHERE jr.id={target})
+      WHEN {kind} IN ('organize','organize_undo') THEN (SELECT COALESCE(NULLIF(a.title,''),a.folder) FROM organization_plans o JOIN albums a ON a.id=o.album_id WHERE o.id={target})
+      END,{target},'') COLLATE NOCASE"""
+
 def paginated(db, select, count, args, order, page, limit):
     items=db.all(select+' ORDER BY '+order+' LIMIT ? OFFSET ?',(*args,limit,(page-1)*limit))
     return {'items':items,'total':db.one(count,args)['n'],'page':page,'limit':limit}
@@ -216,12 +227,28 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
         if q:where.append("(instr(search_casefold(a.title),search_casefold(?))>0 OR instr(search_casefold(a.artist),search_casefold(?))>0 OR instr(search_casefold(a.folder),search_casefold(?))>0)");args.extend([q]*3)
         if state=="matched_all":where.append("a.state IN ('matched','selected','applied','partial')")
         elif state:where.append("a.state=?");args.append(state)
-        order=order_by(sort,direction,{"recent":"a.updated","title":"a.title COLLATE NOCASE","artist":"a.artist COLLATE NOCASE","score":"a.score","state":"a.state","folder":"a.folder COLLATE NOCASE","files":"files","formats":"formats COLLATE NOCASE"},"recent","desc","a.id")
+        order=order_by(sort if sort!="artwork" else "recent",direction,{"recent":"a.updated","title":"a.title COLLATE NOCASE","artist":"a.artist COLLATE NOCASE","score":"a.score","state":"a.state","folder":"a.folder COLLATE NOCASE","files":"files","formats":"formats COLLATE NOCASE"},"recent","desc","a.id")
         w=" AND ".join(where)
-        result=paginated(db,"""SELECT a.id,a.title,a.artist,a.folder,a.state,a.score,a.selected,
+        select_sql="""SELECT a.id,a.title,a.artist,a.folder,a.state,a.score,a.selected,
              (SELECT COUNT(*) FROM files f WHERE f.group_key=a.group_key AND f.missing=0 AND f.error IS NULL) AS files,
              (SELECT group_concat(DISTINCT format) FROM files f WHERE f.group_key=a.group_key AND f.missing=0 AND f.error IS NULL) AS formats
-             FROM albums a WHERE """+w,"SELECT COUNT(*) AS n FROM albums a WHERE "+w,args,order,page,limit)
+             FROM albums a WHERE """+w
+        if sort=="artwork":
+            # Use the same indexed summary as the rendered list, not just the current page.
+            # Unindexed artwork remains unknown and is not fetched from the network.
+            ids=db.all("SELECT a.id FROM albums a WHERE "+w,args)
+            ranked=[]
+            for offset in range(0,len(ids),200):
+                chunk=ids[offset:offset+200]
+                indexed=covers.list_metadata(chunk)
+                ranked.extend((row["id"],{"existing":2,"suggested":1}.get(indexed.get(row["id"],{}).get("kind"),0)) for row in chunk)
+            ranked.sort(key=lambda item:((-1 if direction=="desc" else 1)*item[1],item[0]))
+            page_ids=[item[0] for item in ranked[(page-1)*limit:page*limit]]
+            rows=db.all(select_sql+" AND a.id IN ("+",".join("?" for _ in page_ids)+")",(*args,*page_ids)) if page_ids else []
+            by_id={row["id"]:row for row in rows}
+            result={"items":[by_id[i] for i in page_ids if i in by_id],"total":len(ids),"page":page,"limit":limit}
+        else:
+            result=paginated(db,select_sql,"SELECT COUNT(*) AS n FROM albums a WHERE "+w,args,order,page,limit)
         metadata=covers.list_metadata(result["items"])
         for item in result["items"]:item["cover"]=metadata.get(item["id"])
         return result
@@ -334,13 +361,16 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
         jid=new_job(db,"undo",{"confirmed":True},[r["id"] for r in rows]);worker.notify();return {"job_id":jid}
     @app.get("/api/jobs",dependencies=[Depends(logged)])
     def jobs(page:int=Query(1,ge=1),limit:int=Query(25,ge=1,le=200),sort:str="id",direction:Literal["asc","desc"]|None=None):
-        order=order_by(sort,direction,{k:"j."+k for k in ("id","kind","state","created","started","ended","current")},"id","desc","j.id")
+        allowed={k:"j."+k for k in ("id","kind","state","created","started","ended","current")}
+        allowed["current"]=target_order("j.kind","j.current")
+        allowed["progress"]="CASE WHEN j.phase='prepare' THEN NULL WHEN (SELECT COUNT(*) FROM job_items i WHERE i.job_id=j.id)>0 THEN ROUND(100.0*(SELECT COUNT(*) FROM job_items i WHERE i.job_id=j.id AND i.state IN ('completed','failed'))/(SELECT COUNT(*) FROM job_items i WHERE i.job_id=j.id)) ELSE CASE WHEN j.state IN ('completed','completed_with_errors','completed_with_skips','failed','cancelled') THEN 100 ELSE 0 END END"
+        order=order_by(sort,direction,allowed,"id","desc","j.id")
         result=paginated(db,"SELECT j.* FROM jobs j","SELECT COUNT(*) AS n FROM jobs",(),order,page,limit)
         result["items"]=[summarize(db,r) for r in result["items"]]
         return result
     @app.get("/api/jobs/{job_id}/errors",dependencies=[Depends(logged)])
     def errors(job_id:int,page:int=Query(1,ge=1),limit:int=Query(50,ge=1,le=200),sort:str="target",direction:Literal["asc","desc"]|None=None):
-        order=order_by(sort,direction,{"target":"target COLLATE NOCASE","error":"error COLLATE NOCASE","job_id":"job_id"},"target","asc","id")
+        order=order_by(sort,direction,{"target":target_order("(SELECT j.kind FROM jobs j WHERE j.id=job_items.job_id)","job_items.target"),"error":"error COLLATE NOCASE","job_id":"job_id"},"target","asc","id")
         where=" FROM job_items WHERE job_id=? AND state='failed'"
         result=paginated(db,"SELECT job_id,target,error"+where,"SELECT COUNT(*) AS n"+where,(job_id,),order,page,limit)
         job=db.one("SELECT kind FROM jobs WHERE id=?",(job_id,))
@@ -348,7 +378,7 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
         return result
     @app.get("/api/errors",dependencies=[Depends(logged)])
     def all_errors(page:int=Query(1,ge=1),limit:int=Query(50,ge=1,le=200),sort:str="job_id",direction:Literal["asc","desc"]|None=None):
-        order=order_by(sort,direction,{"job_id":"job_id","target":"target COLLATE NOCASE","error":"error COLLATE NOCASE"},"job_id","desc","id")
+        order=order_by(sort,direction,{"job_id":"job_id","target":target_order("(SELECT j.kind FROM jobs j WHERE j.id=job_items.job_id)","job_items.target"),"error":"error COLLATE NOCASE"},"job_id","desc","id")
         where=" FROM job_items WHERE state='failed'"
         result=paginated(db,"SELECT job_id,target,error"+where,"SELECT COUNT(*) AS n"+where,(),order,page,limit)
         kinds={}
@@ -451,8 +481,8 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
         if until is not None:where.append("created<=?");args.append(until)
         if since is not None and until is not None and since>until:raise HTTPException(400,"invalid_history_range")
         base=" FROM history_rows WHERE "+" AND ".join(where)
-        order=order_by(sort,direction,{"created":"created","changed":"changed","path":"path COLLATE NOCASE","state":"state","job_id":"job_id",
-          "score":"score","album":"album COLLATE NOCASE","artist":"artist COLLATE NOCASE","category":"category","action":"action","source":"source COLLATE NOCASE"},"created","desc","id")
+        order=order_by(sort,direction,{"created":"created","changed":"changed","path":"COALESCE(NULLIF(path,''),NULLIF(album,''),target) COLLATE NOCASE","state":"state","job_id":"job_id",
+          "score":"score","album":"album COLLATE NOCASE","artist":"artist COLLATE NOCASE","category":"category","action":"action","source":"source COLLATE NOCASE","details":"COALESCE(changes_json,error,detail,'') COLLATE NOCASE"},"created","desc","id")
         return history_cte+"SELECT *"+base,history_cte+"SELECT COUNT(*) AS n"+base,args,order
 
     # Facets are advisory, shared for all history filters and much cheaper to

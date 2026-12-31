@@ -45,6 +45,26 @@ class ListingReportTest(unittest.TestCase):
         self.assertEqual(self.client.get('/api/library?sort=bad').status_code,400)
         self.assertEqual(self.client.get('/api/albums?limit=201').status_code,422)
         self.assertEqual(self.client.get('/api/albums?sort=title%20DESC;DROP%20TABLE%20files').status_code,400)
+    def test_artwork_and_progress_sort_before_pagination(self):
+        with self.db.connect() as c:
+            c.execute("UPDATE files SET tags=json_set(tags,'$.has_cover',1) WHERE id BETWEEN 210 AND 230")
+            c.execute("INSERT INTO jobs(id,kind,state,params,created) VALUES(2,'apply','running','{}',?)",(now(),))
+            c.execute("UPDATE jobs SET phase='work' WHERE id IN (1,2)")
+            for n in range(10):
+                c.execute("INSERT INTO job_items(job_id,target,state) VALUES(2,?,?)",(str(n),'completed' if n<3 else 'queued'))
+        r=self.client.get('/api/albums?sort=artwork&direction=desc&page=2&limit=10')
+        self.assertEqual(r.status_code,200)
+        self.assertEqual([x['id'] for x in r.json()['items']],list(range(220,230)))
+        self.assertTrue(all(x['cover']['kind']=='existing' for x in r.json()['items']))
+        r=self.client.get('/api/albums?sort=artwork&direction=asc&page=1&limit=10')
+        self.assertEqual([x['id'] for x in r.json()['items']],list(range(1,11)))
+        r=self.client.get('/api/jobs?sort=progress&direction=asc&limit=1')
+        self.assertEqual(r.status_code,200)
+        self.assertEqual(r.json()['items'][0]['id'],2)
+        r=self.client.get('/api/jobs?sort=progress&direction=desc&limit=1')
+        self.assertEqual(r.json()['items'][0]['id'],1)
+        self.assertEqual(self.client.get('/api/history?sort=details').status_code,200)
+
     def test_report_contains_actual_changes_and_safe_exports(self):
         report=self.client.get('/api/history?state=applied').json()['items'][0]
         self.assertEqual(report['state'],'applied')

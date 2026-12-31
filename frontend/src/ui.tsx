@@ -50,6 +50,15 @@ export function useTableSort(key:string,columns:readonly string[],fallback:strin
   try{localStorage.setItem('spdsort:'+key,JSON.stringify(next))}catch{}
  }];
 }
+// Sort complete, bounded in-memory tables without mutating server responses.
+export function sortedRows<T>(rows:readonly T[],value:(row:T)=>unknown,direction:Direction,lang:string):T[]{
+ const collator=new Intl.Collator(lang==='pl'?'pl':'en',{numeric:true,sensitivity:'base'});
+ return rows.map((row,index)=>({row,index,value:value(row)})).sort((a,b)=>{
+  const left=a.value,right=b.value;
+  const cmp=typeof left==='number'&&typeof right==='number'?left-right:collator.compare(String(left??''),String(right??''));
+  return (direction==='asc'?cmp:-cmp)||a.index-b.index;
+ }).map(x=>x.row);
+}
 export function Toggle({checked,onChange,label,disabled=false,help}:{checked:boolean,onChange:(next:boolean)=>void,label:React.ReactNode,disabled?:boolean,help?:string}){
  return <div className="switch-row"><div className="switch-copy"><span>{label}</span>{help&&<small className="muted">{help}</small>}</div><button type="button" className="spd-switch" role="switch" aria-label={typeof label==='string'?label:undefined} aria-checked={!!checked} disabled={disabled} onClick={()=>onChange(!checked)}><i aria-hidden="true"/></button></div>
 }
