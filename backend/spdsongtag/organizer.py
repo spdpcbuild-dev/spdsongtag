@@ -649,7 +649,7 @@ class Organizer:
                 "files": files, "steps": steps, "before_inventory": inventory, "after_inventory": after_inventory,
                 "settings": settings}
 
-    def preview(self, album_ids=None, scope="", page=1, limit=50, sort="folder", direction="asc", source="matched"):
+    def preview(self, album_ids=None, scope="", page=1, limit=50, sort="folder", direction="asc", source="matched", matched_only=False):
         if source not in {"matched","tags"}:
             raise SafetyError("invalid_organization_source")
         settings = self._settings()
@@ -668,15 +668,21 @@ class Organizer:
         if scope:
             where.append("(a.folder=? OR substr(a.folder,1,length(?)+1)=?||'/')")
             args += [scope]*3
+        # Recognition, manual release selection and tag application all update
+        # albums.updated; an ordinary unchanged scan does not. Keep matching and
+        # rename eligibility separate: planning must still check every safety guard.
+        confirmed = "a.state IN ('matched','selected','partial','applied') AND a.selected IS NOT NULL AND a.version IS NOT NULL"
+        if matched_only:
+            where.append("(" + confirmed + ")")
         query = " FROM albums a WHERE " + " AND ".join(where)
         total = self.db.one("SELECT COUNT(*) AS n" + query, args)["n"]
-        order = {"folder": "a.folder COLLATE NOCASE", "album_id": "a.id"}[sort]
-        order += " DESC" if direction == "desc" else " ASC"
-        albums = self.db.all("""SELECT a.*,(SELECT COUNT(*) FROM files f
-             WHERE f.group_key=a.group_key AND f.missing=0) AS indexed_files"""
-             + query + " ORDER BY " + order + ",a.id LIMIT ? OFFSET ?", (*args, limit, (page-1)*limit))
-        result = []
-        for album in albums:
+        columns = {"folder": "search_casefold(a.folder)", "album_id": "a.id",
+                   "title": "search_casefold(a.title)", "artist": "search_casefold(a.artist)",
+                   "indexed_files": "indexed_files", "recent": "(CASE WHEN " + confirmed + " THEN a.updated ELSE 0 END)"}
+        select = """SELECT a.*,(SELECT COUNT(*) FROM files f
+             WHERE f.group_key=a.group_key AND f.missing=0) AS indexed_files,
+             (CASE WHEN """ + confirmed + """ THEN a.updated ELSE 0 END) AS matched_at"""
+        def plan(album):
             plan_id = uuid.uuid4().hex
             try:
                 document = self._plan(album, settings, plan_id, source)
@@ -687,13 +693,31 @@ class Organizer:
                 state, error = "skipped", _ordinary_error(exc)
                 if isinstance(exc, OrganizationReason):
                     document["error_detail"] = exc.detail
+            return plan_id, document, state, error
+        if sort in {"state", "file_changes"}:
+            # These columns describe actual preview outcomes; SQL cannot infer
+            # them from indexed tags alone. Verify the full filtered result and
+            # sort before paging. Persist only the requested page, rechecking it.
+            candidates = self.db.all(select + query + " ORDER BY a.id", args)
+            keys = {}
+            for album in candidates:
+                _, document, state, _ = plan(album)
+                keys[album["id"]] = state if sort == "state" else sum(f["before"] != f["after"] for f in document["files"])
+            candidates.sort(key=lambda album: keys[album["id"]], reverse=direction=="desc")
+            albums = candidates[(page-1)*limit:page*limit]
+        else:
+            order = columns[sort] + (" DESC" if direction == "desc" else " ASC")
+            albums = self.db.all(select + query + " ORDER BY " + order + ",a.id LIMIT ? OFFSET ?", (*args, limit, (page-1)*limit))
+        result = []
+        for album in albums:
+            plan_id, document, state, error = plan(album)
             # Store a readable identity at preview time. Several distinct
             # album/recording groups can legitimately share one physical
             # folder, including skipped individual tracks. Never conflate
             # them solely because their folder label matches.
             document.update({"source":source, "album_title": document.get("album_title",album["title"]), "album_artist":document.get("album_artist",album["artist"]),
                              "recording_only": not album["group_key"].startswith("album:"),
-                             "indexed_files": album["indexed_files"]})
+                             "indexed_files": album["indexed_files"], "matched_at": album["matched_at"]})
             timestamp = now()
             with self.db.connect(immediate=True) as c:
                 c.execute("INSERT INTO organization_plans(id,album_id,state,document,created,updated,error) VALUES(?,?,?,?,?,?,?)",
@@ -712,7 +736,7 @@ class Organizer:
                 "album_title": doc.get("album_title", row.get("current_album_title", "")),
                 "album_artist": doc.get("album_artist", row.get("current_album_artist", "")),
                 "recording_only": doc.get("recording_only", not row.get("current_group_key", "album:").startswith("album:")),
-                "indexed_files": doc.get("indexed_files", row.get("current_indexed_files", len(files))),
+                "indexed_files": doc.get("indexed_files", row.get("current_indexed_files", len(files))), "matched_at": doc.get("matched_at", 0),
                 "file_changes": sum(x["before"] != x["after"] for x in files),
                 "folder_before": doc.get("folder_before", ""), "folder_after": doc.get("folder_after", ""),
                 "files": files, "error": row["error"], "error_detail": doc.get("error_detail"), "created": row["created"], "updated": row["updated"]}
@@ -722,7 +746,11 @@ class Organizer:
             raise SafetyError("invalid_state")
         where, args = ("", []) if state == "all" else (" WHERE p.state=?", [state])
         order = {"created": "p.created", "updated": "p.updated", "state": "p.state",
-                 "folder": "json_extract(p.document,'$.folder_before') COLLATE NOCASE", "album_id": "p.album_id"}[sort]
+                 "folder": "search_casefold(json_extract(p.document,'$.folder_before'))", "album_id": "p.album_id",
+                 "title": "search_casefold(COALESCE(json_extract(p.document,'$.album_title'),a.title))",
+                 "artist": "search_casefold(COALESCE(json_extract(p.document,'$.album_artist'),a.artist))",
+                 "indexed_files": "COALESCE(json_extract(p.document,'$.indexed_files'),(SELECT COUNT(*) FROM files f WHERE f.group_key=a.group_key AND f.missing=0))",
+                 "file_changes": "(SELECT COUNT(*) FROM json_each(p.document,'$.files') j WHERE json_extract(j.value,'$.before')!=json_extract(j.value,'$.after'))"}[sort]
         order += " DESC" if direction == "desc" else " ASC"
         rows = self.db.all("""SELECT p.*,a.title AS current_album_title,a.artist AS current_album_artist,
                            a.group_key AS current_group_key,
