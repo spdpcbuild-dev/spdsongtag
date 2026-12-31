@@ -55,8 +55,41 @@ def run(browser,directory):
         expect(page.get_by_role("button",name="Defer for now",exact=True)).to_be_visible()
         context.close()
     print("PASS: real mobile PL defer + verified write-next and desktop EN restore")
+def test_pagination(browser,directory):
+    (directory/"silence-library").mkdir()
+    with app_process(directory,write=False) as url:
+        db=DB(directory/"persisted-data"/"spdsongtag.sqlite3")
+        with db.connect(immediate=True) as c:
+            for i in range(1,24):
+                name=f"Album {i:02}"
+                c.execute("INSERT INTO albums(id,group_key,folder,title,artist,state,updated) VALUES(?,?,?,?,?,'review',?)",(i,name,name,name,"Fixture",i))
+                c.execute("INSERT INTO files(id,path,folder,group_key,tags,hint,format,size,scanned,length) VALUES(?,?,?,?,?,?,?,?,?,?)",(i,name+"/a.flac",name,name,"{}","{}","flac",1,i,1))
+        context=browser.new_context(viewport={"width":1440,"height":920},base_url=url)
+        page=context.new_page();page.set_default_timeout(12000)
+        page.goto(url)
+        page.locator("input[autocomplete=username]").fill(USER)
+        page.locator("input[type=password]").first.fill(PASSWORD)
+        page.locator("input[type=password]").nth(1).fill(PASSWORD)
+        page.get_by_role("button",name="Utwórz konto i zaloguj się",exact=True).click()
+        page.locator(".sidebar").get_by_role("button",name="Do weryfikacji",exact=False).click()
+        page.get_by_label("Wierszy na stronę",exact=True).select_option("10")
+        page.locator(".album-table th").get_by_role("button",name="Album",exact=False).first.click()
+        page.get_by_role("button",name="Następna",exact=True).click()
+        expect(page.locator(".album-table tbody tr").first).to_contain_text("Album 11")
+        page.locator(".album-table .table-primary-link").last.click()
+        expect(page.get_by_role("button",name="Odłóż teraz",exact=True)).to_be_visible()
+        assert page.url.endswith("/20"),page.url
+        page.get_by_role("button",name="Odłóż teraz",exact=True).click()
+        page.wait_for_function("()=>location.hash==='#album/21'")
+        expect(page.get_by_role("button",name="Odłóż teraz",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Odłóż teraz",exact=True).click()
+        page.wait_for_function("()=>location.hash==='#album/22'")
+        context.close()
+    print("PASS: ordered page boundary successor after rows disappear")
 if __name__=="__main__":
     with tempfile.TemporaryDirectory() as d,sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.environ.get("SPDTAG_CHROMIUM_PATH"),headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-        try:run(browser,Path(d))
+        try:
+            run(browser,Path(d)/"writes")
+            (Path(d)/"pages").mkdir();test_pagination(browser,Path(d)/"pages")
         finally:browser.close()

@@ -51,7 +51,8 @@ function App(){
  const [query,setQuery]=useState(''),[filter,setFilter]=useState(''),[kind,setKind]=useState(()=>{try{const prior=localStorage.getItem('spd-library-kind')||'albums';return ['albums','folders','artists','tracks'].includes(prior)?prior:'albums'}catch{return 'albums'}}),[page,setPage]=useState(1),[selected,setSelected]=useState<number[]>([]),[chosenFields,setChosenFields]=useState<string[]>(fields),[overwrite,setOverwrite]=useState(false),[artwork,setArtwork]=useState(true);
  const [pageSize,setPageSize]=usePageSize('main',25);
  const [historyCategory,setHistoryCategory]=useState(''),[historySource,setHistorySource]=useState(''),[historyJob,setHistoryJob]=useState(''),[historyRun,setHistoryRun]=useState(''),[historySince,setHistorySince]=useState(''),[historyUntil,setHistoryUntil]=useState('');
- const reviewContext=useRef<{route:string,query:string,filter:string,sort:string,direction:string,page:number}|null>(null);
+ type ReviewContext={route:string,query:string,filter:string,sort:string,direction:string,page:number,returnPage:number,pageSize:number,queue:number[],nextPage:Promise<number[]>|null};
+ const reviewContext=useRef<ReviewContext|null>(null);
  const [bulkUndo,setBulkUndo]=useState<string[]>([]);
  const [historySettings,setHistorySettings]=useState<Row|null>(null),[retentionDays,setRetentionDays]=useState(90);
  const unreadNotifications=useNotificationUnread(api,!!session?.authenticated);
@@ -70,12 +71,35 @@ function App(){
  const sortColumns:Record<string,string[]>={albums:['recent','title','artist','score','state','folder','files','formats'],review:['recent','title','artist','score','state','folder','files','formats'],tracks:['path','title','artist','album','track','format','length','bitrate','size'],folders:['name','albums'],artists:['name','albums'],jobs:['id','kind','state','created','started','ended','current'],errors:['job_id','target','error'],history:['created','changed','path','state','job_id','category','action','source']};
  const columns=sortColumns[tableKey]||['name'],defaultColumn=columns[0];
  const [sort,direction,setTableSort]=useTableSort('main-'+tableKey,columns,defaultColumn,['recent','created','id','job_id'].includes(defaultColumn)?'desc':'asc');
- function go(r:string,opts:{kind?:string,filter?:string}={}){if(r.startsWith('album/')&&!route.startsWith('album/'))reviewContext.current={route:route==='review'?'review':'library',query,filter,sort:['recent','title','artist','score','state','folder','files','formats'].includes(sort)?sort:'recent',direction,page};routeRef.current=r;setRoute(r);location.hash=r;setMobile(false);setPage(1);setSelected([]);setQuery('');setFilter(opts.filter||'');setHistoryCategory('');setHistorySource('');setHistoryJob('');setHistoryRun('');setHistorySince('');setHistoryUntil('');if(r==='library'&&opts.kind)rememberLibraryKind(opts.kind);if(r!==route||(r==='library'&&opts.kind&&opts.kind!==kind))setData(null);setError('');window.scrollTo(0,0)}
- function returnToReview(){const c=reviewContext.current;go(c?.route||'library',{kind:'albums',filter:c?.filter||''});if(c){setQuery(c.query);setPage(c.page)}}
+ function go(r:string,opts:{kind?:string,filter?:string}={}){if(r.startsWith('album/')&&!route.startsWith('album/')){
+  const exactQueue=route==='review'||route==='library'&&kind==='albums'&&['review','deferred'].includes(filter);
+  const c:ReviewContext={route:route==='review'?'review':'library',query,filter,sort:['recent','title','artist','score','state','folder','files','formats','artwork'].includes(sort)?sort:'recent',direction,page,returnPage:page,pageSize,queue:[],nextPage:null};
+  reviewContext.current=c;
+  if(exactQueue){const rows=data?.items||[];const index=rows.findIndex((a:Row)=>a.id===Number(r.split('/')[1]));if(index>=0){c.queue=rows.slice(index+1).map((a:Row)=>a.id);if(page*pageSize<(data?.total||0))c.nextPage=fetchQueuePage(c,page+1).then(rows=>rows.map((a:Row)=>a.id)).catch(()=>[])}}
+ }routeRef.current=r;setRoute(r);location.hash=r;setMobile(false);setPage(1);setSelected([]);setQuery('');setFilter(opts.filter||'');setHistoryCategory('');setHistorySource('');setHistoryJob('');setHistoryRun('');setHistorySince('');setHistoryUntil('');if(r==='library'&&opts.kind)rememberLibraryKind(opts.kind);if(r!==route||(r==='library'&&opts.kind&&opts.kind!==kind))setData(null);setError('');window.scrollTo(0,0)}
+ function returnToReview(){const c=reviewContext.current;go(c?.route||'library',{kind:'albums',filter:c?.filter||''});if(c){setQuery(c.query);setPage(c.returnPage)}}
+ const queueState=(c:ReviewContext)=>c.filter==='deferred'?'deferred':'review';
+ async function fetchQueuePage(c:ReviewContext,p:number){const qs=new URLSearchParams({q:c.query,state:queueState(c),sort:c.sort,direction:c.direction,page:String(p),limit:String(c.pageSize)});return (await api('/albums?'+qs)).items||[]}
  async function nextReview(current:number){
-  const c=reviewContext.current;const qs=new URLSearchParams({q:c?.query||'',state:c?.filter==='deferred'?'deferred':'review',sort:c?.sort||'recent',direction:c?.direction||'desc',limit:'2'});
-  const result=await api('/albums?'+qs);const next=(result.items||[]).find((a:Row)=>a.id!==current);
-  if(next)go('album/'+next.id);else{returnToReview();notice(l('Brak kolejnych albumów do weryfikacji.','No more albums to review.'))}
+  const c=reviewContext.current||{route:'library',query:'',filter:'',sort:'recent',direction:'desc',page:1,returnPage:1,pageSize:25,queue:[],nextPage:null};
+  reviewContext.current=c;
+  // A list item can disappear or move when its tags are written. Use the
+  // successor captured before mutation, including the following page.
+  if(c.nextPage){c.queue.push(...await c.nextPage);c.nextPage=null}
+  const seen=new Set<number>([current]);let next:number|undefined;
+  while(c.queue.length){const id=c.queue.shift()!;if(seen.has(id))continue;seen.add(id);
+   try{const a=await api('/albums/'+id);if(queueState(c)==='deferred'?a.deferred:!a.deferred&&a.state==='review'){next=id;break}}catch(e){if((e as Error).message!=='album_not_found')throw e}
+  }
+  if(!next){const rows=await fetchQueuePage(c,1);const row=rows.find((a:Row)=>a.id!==current);if(row){next=row.id;const index=rows.findIndex((a:Row)=>a.id===next);c.queue=rows.slice(index+1).map((a:Row)=>a.id);c.page=1;c.nextPage=fetchQueuePage(c,2).then(rows=>rows.map((a:Row)=>a.id)).catch(()=>[])}}
+  if(next){
+   // Refresh the snapshot around the successor before further mutation.
+   // Removing the previous album can shift it left one page.
+   for(const p of [...new Set([Math.max(1,c.page-1),c.page,c.page+1])]){
+    const rows=await fetchQueuePage(c,p);const i=rows.findIndex((a:Row)=>a.id===next);
+    if(i>=0){c.page=p;c.queue=rows.slice(i+1).map((a:Row)=>a.id);c.nextPage=fetchQueuePage(c,p+1).then(rows=>rows.map((a:Row)=>a.id)).catch(()=>[]);break}
+   }
+   go('album/'+next)
+  }else{returnToReview();notice(l('Brak kolejnych albumów do weryfikacji.','No more albums to review.'))}
  }
  async function deferAlbum(){if(!albumId||busy)return;setBusy(true);setError('');try{await api('/albums/'+albumId+'/defer',{deferred:true});await nextReview(albumId)}catch(e){fail(e);setReload(x=>x+1)}finally{setBusy(false)}}
  async function uploadArtwork(file:File,replace=false){if(!albumId||busy)return;if(file.size>10*1024*1024){setError(l('Maksymalny rozmiar okładki to 10 MB.','Maximum artwork size is 10 MB.'));return}setBusy(true);setError('');try{const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));await api('/albums/'+albumId+'/covers/upload',{data:btoa(binary),replace});setChosenFields(v=>v.includes('has_cover')?v:[...v,'has_cover']);setReload(x=>x+1);notice(l('Okładka przygotowana do podglądu i zapisu.','Artwork prepared for preview and writing.'))}catch(e){fail(e)}finally{setBusy(false)}}
@@ -122,7 +146,7 @@ function App(){
  const r=await api('/jobs/apply',{...extra,confirmed:true,fields:chosenFields,overwrite,artwork});setModal(null);notice(t('jobCreated')+' #'+r.job_id);
  let j:Row={};for(let attempt=0;attempt<120;attempt++){j=await api('/jobs/'+r.job_id+'/status');if(['completed','completed_with_errors','completed_with_skips','failed','cancelled'].includes(j.state))break;await new Promise(resolve=>setTimeout(resolve,1500))}
  if(j.state!=='completed'||j.written_fields<=0||j.skipped_fields>0){setError(l('Zapis nie został w pełni potwierdzony. Sprawdź zadanie #','Write not fully verified. Check job #')+r.job_id);return}
- if(routeRef.current==='album/'+id)await nextReview(id);
+ if(routeRef.current==='album/'+id){await nextReview(id);if(j.remaining_fields>0)notice(l('Zapis potwierdzony. Pozostałe pola są dostępne w statusie Częściowo zapisano.','Write verified. Remaining fields are available under Partially applied.'))}
  }catch(e){fail(e)}finally{setReload(x=>x+1);setBusy(false)}}
  function canUndoTag(r:Row){return r.state==='applied'&&r.undo_available!==false&&(!r.category||r.category==='tags'&&r.verified_write===true)}
  function resultFields(j:Row){return <>{j.kind==='apply'&&j.written_fields!=null?<p className="small muted">{l('Zapisane pola','Fields written')}: {fmt(j.written_fields)} · {l('Pominięte','Skipped')}: {fmt(j.skipped_fields)} · {l('Pozostałe','Remaining')}: {fmt(j.remaining_fields)}</p>:null}{j.cancelled_items>0&&<p className="small muted">{l('Anulowane pozycje','Cancelled items')}: {fmt(j.cancelled_items)}</p>}</>}
