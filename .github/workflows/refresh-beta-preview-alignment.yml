@@ -1,0 +1,214 @@
+name: Audit and refresh SPDsongtag beta image
+on:
+  push:
+    branches: [release-refresh-organizer-preview]
+permissions:
+  contents: write
+  actions: write
+  packages: write
+concurrency:
+  group: spdsongtag-0.7.7-beta.1-image
+  cancel-in-progress: false
+jobs:
+  audit-and-stage:
+    if: github.repository == 'spdpcbuild-dev/spdsongtag' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      SOURCE_SHA: 1bb70e0d2cc4e0293d0e799efcec12cd1b610960
+      PREVIOUS_BETA: 89d2f0718e96e998face73238f57006d93c01c26
+      PREVIOUS_INDEX: sha256:eaf85d3c0999215302617dcd15c63eb02cad9fe856a34248ade62934da9f58e7
+      VERSION: 0.7.7-beta.1
+      IMAGE: ghcr.io/spdpcbuild-dev/spdsongtag-beta
+      SYFT_IMAGE: ghcr.io/anchore/syft:v1.54.1-debug-nonroot@sha256:89c24968906391cdfa5c8936564dd31eedcbcfd92d1b1740dc4b6755edc19d32
+      GRYPE_IMAGE: ghcr.io/anchore/grype:v0.120.1-debug@sha256:2063770c73437a2a14c01e5a480952d19430c36f2db16ae7b400d0000da5d2f9
+    steps:
+      - name: Verify the approved clean repository and immutable source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .id)" = 1518310525
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = false
+          [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" --jq .object.sha)" = "$SOURCE_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/beta" --jq .object.sha)" = "$PREVIOUS_BETA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)" = beta
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)" = 74bc157cc5498bdae35fc00792fd3a7fb721f2f0
+          test "$(gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" --json isDraft,isPrerelease --jq '.isDraft==false and .isPrerelease==true')" = true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and verify both local images with no registry write
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(node -p 'require("./frontend/package.json").version')" = "$VERSION"
+          mkdir -p "$RUNNER_TEMP/songtag-audit"
+          for arch in amd64 arm64; do
+            local="spdsongtag-audit:$VERSION-$arch"
+            docker buildx build --platform "linux/$arch" --load --provenance=false --sbom=false \
+              --label "org.opencontainers.image.source=https://github.com/spdpcbuild-dev/spdsongtag" \
+              --label "org.opencontainers.image.revision=$SOURCE_SHA" \
+              --label "org.opencontainers.image.version=$VERSION" \
+              --label "org.opencontainers.image.licenses=GPL-3.0-or-later" -t "$local" .
+            iid=$(docker image inspect "$local" --format '{{.Id}}')
+            [[ "$iid" =~ ^sha256:[0-9a-f]{64}$ ]]
+            printf '%s\n' "$iid" > "$RUNNER_TEMP/songtag-audit/id-$arch"
+            docker save "$iid" -o "$RUNNER_TEMP/image-$arch.tar"
+            python docs/audit-local-image.py --archive "$RUNNER_TEMP/image-$arch.tar" --revision "$SOURCE_SHA" --version "$VERSION" --arch "$arch" > "$RUNNER_TEMP/songtag-audit/privacy-$arch.json"
+            python -c 'import hashlib,json,sys,tarfile; t=tarfile.open(sys.argv[1]); m=json.load(t.extractfile("manifest.json")); assert len(m)==1; print("sha256:"+hashlib.sha256(t.extractfile(m[0]["Config"]).read()).hexdigest())' "$RUNNER_TEMP/image-$arch.tar" > "$RUNNER_TEMP/songtag-audit/config-$arch"
+            # Docker's containerd image store reports the OCI manifest digest as .Id,
+            # while the OCI config is a distinct content-addressed object.
+            [[ "$(cat "$RUNNER_TEMP/songtag-audit/config-$arch")" =~ ^sha256:[0-9a-f]{64}$ ]]
+            docker image inspect "$iid" --format '{{json .RootFS.Layers}}' > "$RUNNER_TEMP/songtag-audit/rootfs-$arch.json"
+            python -c 'import json,sys,tarfile; t=tarfile.open(sys.argv[1]); m=json.load(t.extractfile("manifest.json")); assert len(m)==1; c=json.load(t.extractfile(m[0]["Config"])); assert c["rootfs"]["diff_ids"]==json.load(open(sys.argv[2]))' "$RUNNER_TEMP/image-$arch.tar" "$RUNNER_TEMP/songtag-audit/rootfs-$arch.json"
+            printf 'Audited local %s: identity=%s config=%s\n' "$arch" "$iid" "$(cat "$RUNNER_TEMP/songtag-audit/config-$arch")"
+            docker run --rm --platform "linux/$arch" --network none --entrypoint python "$iid" -c 'import json,importlib.metadata as m; print(json.dumps(sorted([{"name":d.metadata.get("Name"),"version":d.version,"license":d.metadata.get("License-Expression") or d.metadata.get("License")} for d in m.distributions()],key=lambda x:x["name"]),indent=2))' > "$RUNNER_TEMP/songtag-audit/python-$arch.json"
+            docker run --rm --platform "linux/$arch" --network none --entrypoint apk "$iid" info -vv > "$RUNNER_TEMP/songtag-audit/alpine-$arch.txt"
+            chmod 644 "$RUNNER_TEMP/image-$arch.tar"
+            docker run --rm --platform "linux/$arch" --network none --entrypoint fpcalc "$iid" -version
+            docker tag "$local" spdsongtag:ci
+            GITHUB_SHA="$SOURCE_SHA" DOCKER_DEFAULT_PLATFORM="linux/$arch" EXPECTED_ARCH="$arch" timeout --kill-after=20s 10m bash scripts/ci-container-smoke.sh
+          done
+          cp frontend/package-lock.json "$RUNNER_TEMP/songtag-audit/frontend-package-lock.json"
+      - name: Generate SBOM and vulnerability reports with pinned isolated scanners
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/songtag-audit"
+          for arch in amd64 arm64; do
+            # No socket, no token, no repository mount, read-only image archive.
+            docker run --rm --network none -v "$RUNNER_TEMP/image-$arch.tar:/image.tar:ro" "$SYFT_IMAGE" scan docker-archive:/image.tar -o syft-json > "$RUNNER_TEMP/songtag-audit/sbom-$arch.json"
+            jq -e '.artifacts | length > 0' "$RUNNER_TEMP/songtag-audit/sbom-$arch.json" >/dev/null
+            docker run --rm -v "$RUNNER_TEMP/songtag-audit/sbom-$arch.json:/sbom.json:ro" "$GRYPE_IMAGE" sbom:/sbom.json -o json > "$RUNNER_TEMP/songtag-audit/vulnerabilities-$arch.json"
+            jq -e '.matches | type=="array"' "$RUNNER_TEMP/songtag-audit/vulnerabilities-$arch.json" >/dev/null
+            jq -r '[.matches[].vulnerability.severity] | group_by(.) | map({severity:.[0],count:length})' "$RUNNER_TEMP/songtag-audit/vulnerabilities-$arch.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beta-image-privacy-sbom-vulnerability-audit
+          path: ${{ runner.temp }}/songtag-audit/
+          if-no-files-found: error
+      - name: Refuse staging if critical findings remain
+        run: |
+          set -euo pipefail
+          for arch in amd64 arm64; do
+            jq -e 'all(.matches[]; .vulnerability.severity != "Critical")' "$RUNNER_TEMP/songtag-audit/vulnerabilities-$arch.json" >/dev/null
+            jq -e '.review_required | length==0' "$RUNNER_TEMP/songtag-audit/privacy-$arch.json" >/dev/null
+          done
+      - name: Require full exact dev CI before registry writes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" --jq .object.sha)" = "$SOURCE_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/beta" --jq .object.sha)" = "$PREVIOUS_BETA"
+          run=""
+          for attempt in $(seq 1 36); do
+            run=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -b dev -c "$SOURCE_SHA" -e push --json databaseId --jq '.[0].databaseId // empty')
+            [[ -n "$run" ]] && break
+            sleep 5
+          done
+          [[ "$run" =~ ^[0-9]+$ ]]
+          timeout 1200 gh run watch "$run" -R "$GITHUB_REPOSITORY" --interval 20 >/dev/null
+          gh run view "$run" -R "$GITHUB_REPOSITORY" --json jobs,headSha,status > "$RUNNER_TEMP/songtag-audit/public-ci.json"
+          jq -e --arg sha "$SOURCE_SHA" '.headSha==$sha and .status=="completed" and ([.jobs[]|select(.name=="test" or .name=="container (amd64)" or .name=="container (arm64)")]|length==3 and all(.[];.conclusion=="success"))' "$RUNNER_TEMP/songtag-audit/public-ci.json" >/dev/null
+          jq -r '.jobs[]|[.name,.conclusion]|@tsv' "$RUNNER_TEMP/songtag-audit/public-ci.json"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Stage and re-pull the exact audited images
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(docker buildx imagetools inspect "$IMAGE:$VERSION" | awk '/^Digest:/ {print $2}')" = "$PREVIOUS_INDEX"
+          for arch in amd64 arm64; do
+            iid=$(cat "$RUNNER_TEMP/songtag-audit/id-$arch")
+            test "$(docker image inspect "spdsongtag-audit:$VERSION-$arch" --format '{{.Id}}')" = "$iid"
+            remote="$IMAGE:audit-$VERSION-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$arch"
+            docker tag "$iid" "$remote"
+            docker push "$remote" | tee "$RUNNER_TEMP/push-$arch.log"
+            digest=$(awk '/digest: sha256:/ {for(i=1;i<NF;i++) if($i=="digest:") print $(i+1)}' "$RUNNER_TEMP/push-$arch.log")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            config=$(cat "$RUNNER_TEMP/songtag-audit/config-$arch")
+            test "$(docker buildx imagetools inspect "$IMAGE@$digest" --raw | jq -er .config.digest)" = "$config"
+            docker pull --platform "linux/$arch" "$IMAGE@$digest"
+            docker image inspect "$IMAGE@$digest" --format '{{json .RootFS.Layers}}' > "$RUNNER_TEMP/songtag-audit/registry-rootfs-$arch.json"
+            cmp "$RUNNER_TEMP/songtag-audit/rootfs-$arch.json" "$RUNNER_TEMP/songtag-audit/registry-rootfs-$arch.json"
+            docker save "$IMAGE@$digest" -o "$RUNNER_TEMP/registry-image-$arch.tar"
+            python -c 'import hashlib,json,sys,tarfile; t=tarfile.open(sys.argv[1]); m=json.load(t.extractfile("manifest.json")); assert len(m)==1; print("sha256:"+hashlib.sha256(t.extractfile(m[0]["Config"]).read()).hexdigest())' "$RUNNER_TEMP/registry-image-$arch.tar" > "$RUNNER_TEMP/songtag-audit/registry-config-$arch"
+            test "$(cat "$RUNNER_TEMP/songtag-audit/registry-config-$arch")" = "$config"
+            python docs/audit-local-image.py --archive "$RUNNER_TEMP/registry-image-$arch.tar" --revision "$SOURCE_SHA" --version "$VERSION" --arch "$arch" > "$RUNNER_TEMP/songtag-audit/registry-privacy-$arch.json"
+            rm "$RUNNER_TEMP/registry-image-$arch.tar"
+            printf '%s\n' "$digest" > "$RUNNER_TEMP/songtag-audit/manifest-$arch"
+          done
+          amd=$(cat "$RUNNER_TEMP/songtag-audit/manifest-amd64")
+          arm=$(cat "$RUNNER_TEMP/songtag-audit/manifest-arm64")
+          candidate="$IMAGE:refresh-${SOURCE_SHA:0:12}"
+          docker buildx imagetools create --tag "$candidate" "$IMAGE@$amd" "$IMAGE@$arm"
+          index=$(docker buildx imagetools inspect "$candidate" | awk '/^Digest:/ {print $2}')
+          [[ "$index" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker buildx imagetools inspect "$IMAGE@$index" --raw | jq -e --arg a "$amd" --arg b "$arm" '(.manifests|length)==2 and any(.manifests[]; .platform.os=="linux" and .platform.architecture=="amd64" and .digest==$a) and any(.manifests[]; .platform.os=="linux" and .platform.architecture=="arm64" and .digest==$b)' >/dev/null
+          printf '%s\n' "$index" > "$RUNNER_TEMP/songtag-audit/index-digest"
+      - name: Verify the new candidate is publicly pullable with correct content
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/anonymous-docker"
+          index=$(cat "$RUNNER_TEMP/songtag-audit/index-digest")
+          for arch in amd64 arm64; do
+            digest=$(cat "$RUNNER_TEMP/songtag-audit/manifest-$arch")
+            DOCKER_CONFIG="$RUNNER_TEMP/anonymous-docker" docker pull --platform "linux/$arch" "$IMAGE@$digest"
+            test "$(docker image inspect "$IMAGE@$digest" --format '{{.Architecture}}')" = "$arch"
+            docker image inspect "$IMAGE@$digest" --format '{{json .RootFS.Layers}}' > "$RUNNER_TEMP/anonymous-rootfs-$arch.json"
+            cmp "$RUNNER_TEMP/songtag-audit/rootfs-$arch.json" "$RUNNER_TEMP/anonymous-rootfs-$arch.json"
+            docker save "$IMAGE@$digest" -o "$RUNNER_TEMP/anonymous-image-$arch.tar"
+            python -c 'import hashlib,json,sys,tarfile; t=tarfile.open(sys.argv[1]); m=json.load(t.extractfile("manifest.json")); assert len(m)==1; print("sha256:"+hashlib.sha256(t.extractfile(m[0]["Config"]).read()).hexdigest())' "$RUNNER_TEMP/anonymous-image-$arch.tar" > "$RUNNER_TEMP/anonymous-config-$arch"
+            cmp "$RUNNER_TEMP/songtag-audit/config-$arch" "$RUNNER_TEMP/anonymous-config-$arch"
+            python docs/audit-local-image.py --archive "$RUNNER_TEMP/anonymous-image-$arch.tar" --revision "$SOURCE_SHA" --version "$VERSION" --arch "$arch" > "$RUNNER_TEMP/songtag-audit/anonymous-privacy-$arch.json"
+            rm "$RUNNER_TEMP/anonymous-image-$arch.tar"
+          done
+      - name: Refresh only the existing beta image and record immutable references
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" --jq .object.sha)" = "$SOURCE_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/beta" --jq .object.sha)" = "$PREVIOUS_BETA"
+          test "$(docker buildx imagetools inspect "$IMAGE:$VERSION" | awk '/^Digest:/ {print $2}')" = "$PREVIOUS_INDEX"
+          index=$(cat "$RUNNER_TEMP/songtag-audit/index-digest")
+          # The old image remains available by immutable digest, and the original source tag is unchanged.
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" "$IMAGE@$index"
+          test "$(DOCKER_CONFIG="$RUNNER_TEMP/anonymous-docker" docker buildx imagetools inspect "$IMAGE:$VERSION" | awk '/^Digest:/ {print $2}')" = "$index"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/beta" -f sha="$SOURCE_SHA" -F force=false >/dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/beta" --jq .object.sha)" = "$SOURCE_SHA"
+          gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" --json body --jq .body > "$RUNNER_TEMP/notes.md"
+          cat >> "$RUNNER_TEMP/notes.md" <<NOTES
+
+          ### Organizer preview alignment / Wyrównanie podglądu organizatora
+
+          - EN: The Cancel preview button is right-aligned, with a clear responsive gap from the progress bar on desktop and mobile.
+          - PL: Przycisk Przerwij podgląd wyrównany do prawej z odstępem od paska postępu na komputerze i telefonie.
+          - Same beta version / Bez zmiany wersji: \`$VERSION\`.
+          - Refreshed image / Odświeżony obraz: \`$IMAGE@$index\`.
+          - Exact refreshed source / Kod odświeżenia: \`$SOURCE_SHA\` (beta). Original release source tag remains unchanged / Oryginalny tag kodu bez zmian.
+          - Previous image / Poprzedni obraz: \`$IMAGE@$PREVIOUS_INDEX\`.
+          - Verification / Weryfikacja: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Both architectures, privacy audit, zero Critical gate and anonymous pull verified before retagging. Separate live catalog result in CI.
+          NOTES
+          (cd "$RUNNER_TEMP/songtag-audit" && zip -q -r "$RUNNER_TEMP/SPDsongtag-$VERSION-preview-alignment-audit.zip" .)
+          gh release upload "v$VERSION" -R "$GITHUB_REPOSITORY" "$RUNNER_TEMP/SPDsongtag-$VERSION-preview-alignment-audit.zip"
+          gh release edit "v$VERSION" -R "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/notes.md" --prerelease --latest=false
+          gh workflow run website.yml -R "$GITHUB_REPOSITORY" --ref beta -f publish=true -f capture=false
+          printf 'REFRESHED_INDEX=%s\nSOURCE_SHA=%s\n' "$index" "$SOURCE_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beta-image-refresh-registry-verification
+          path: ${{ runner.temp }}/songtag-audit/
+          if-no-files-found: warn
