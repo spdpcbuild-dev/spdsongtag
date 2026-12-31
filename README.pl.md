@@ -6,6 +6,8 @@
 
 Samodzielnie hostowane narzędzie do tagowania i organizacji biblioteki muzycznej.
 
+> DEV: kandydat 0.7.7-beta.1; opublikowana beta i poniższa instalacja pozostają 0.7.6-beta.1 do osobnego odbioru. Dostępność zweryfikowanego podglądu: [STATUS](docs/STATUS.md).
+
 **0.7.6-beta.1 — pierwsza publiczna beta, nie wydanie stabilne.** Skan i dopasowanie MusicBrainz, okładki, podgląd, zapis i cofnięcie, ręczna organizacja i kontrolowana automatyzacja. Najpierw testuj na kopiach i weryfikuj każdą zmianę.
 
 [Strona projektu](https://spdpcbuild-dev.github.io/spdsongtag/pl/) · [Wydania](https://github.com/spdpcbuild-dev/spdsongtag/releases) · [Pakiet kontenerowy](https://github.com/users/spdpcbuild-dev/packages/container/package/spdsongtag-beta) · [Plan](docs/PLAN.md) · [Status](docs/STATUS.md) · [Gotowość wydania](docs/PUBLICATION_CHECKLIST.md) · [Bezpieczeństwo](SECURITY.md)

@@ -23,7 +23,9 @@ class OrganizationPreview(BaseModel):
     scope: str = Field(default="", max_length=4096)
     page: int = Field(default=1, ge=1, le=100000)
     limit: int = Field(default=50, ge=1, le=200)
-    sort: Literal["folder", "album_id"] = "folder"
+    sort: Literal["folder", "album_id", "recent", "indexed_files", "state", "file_changes", "title", "artist"] = "folder"
+    matched_only: bool = False
+    background_sort: bool = True
     direction: Literal["asc", "desc"] = "asc"
 
 
@@ -51,7 +53,12 @@ def register_organization_routes(app, db, worker, logged, mutate):
 
     @app.post("/api/organizer/preview", dependencies=[Depends(mutate)])
     def organization_preview(body: OrganizationPreview):
-        return organizer.preview(body.album_ids, body.scope, body.page, body.limit, body.sort, body.direction, body.source)
+        return organizer.preview(body.album_ids, body.scope, body.page, body.limit, body.sort, body.direction, body.source, body.matched_only, body.background_sort)
+
+    @app.post("/api/organizer/preview/cancel-sort", dependencies=[Depends(mutate)])
+    def organization_cancel_sort():
+        organizer.cancel_preview_sort()
+        return {"cancelled": True}
 
     def enqueue(body, undo):
         require_write_root(organizer.cfg)
@@ -83,7 +90,7 @@ def register_organization_routes(app, db, worker, logged, mutate):
 
     @app.get("/api/organizer/history", dependencies=[Depends(logged)])
     def organization_history(page: int = Query(1, ge=1, le=100000), limit: int = Query(30, ge=1, le=200),
-                             sort: Literal["created", "updated", "state", "folder", "album_id"] = "created",
+                             sort: Literal["created", "updated", "state", "folder", "album_id", "indexed_files", "file_changes", "title", "artist"] = "created",
                              direction: Literal["asc", "desc"] = "desc",
                              state: Literal["all","applied","undone","ready","skipped","unchanged","failed","conflict"] = "all"):
         return organizer.history(page, limit, sort, direction, state)

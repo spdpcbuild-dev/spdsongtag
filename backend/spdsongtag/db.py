@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS albums(
  id INTEGER PRIMARY KEY, group_key TEXT UNIQUE NOT NULL, folder TEXT NOT NULL,
  title TEXT NOT NULL, artist TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending',
  score INTEGER, reason TEXT, candidates TEXT NOT NULL DEFAULT '[]', selected TEXT,
- version TEXT, updated REAL NOT NULL
+ version TEXT, updated REAL NOT NULL, deferred INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS albums_state ON albums(state, id);
 CREATE TABLE IF NOT EXISTS proposals(
@@ -86,6 +86,8 @@ class DB:
                 c.execute("ALTER TABLE jobs ADD COLUMN worker_active INTEGER NOT NULL DEFAULT 0")
             if not any(row["name"]=="result" for row in c.execute("PRAGMA table_info(job_items)")):
                 c.execute("ALTER TABLE job_items ADD COLUMN result TEXT")
+            if not any(row["name"]=="deferred" for row in c.execute("PRAGMA table_info(albums)")):
+                c.execute("ALTER TABLE albums ADD COLUMN deferred INTEGER NOT NULL DEFAULT 0")
             c.execute("PRAGMA user_version=1")
 
     @contextlib.contextmanager

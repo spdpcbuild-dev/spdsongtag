@@ -1,7 +1,7 @@
 name: spdsongtag
 services:
   spdsongtag:
-    image: "${SPDTAG_IMAGE:-ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.6-beta.1}"
+    image: "${SPDTAG_IMAGE:-ghcr.io/spdpcbuild-dev/spdsongtag-beta:dev-0.7.7-beta.1}"
     container_name: spdsongtag
     restart: unless-stopped
     init: true

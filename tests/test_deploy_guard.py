@@ -40,6 +40,22 @@ def fixture():
 
 
 class DeployGuardTests(unittest.TestCase):
+    def test_only_verified_registry_image_no_local_build(self):
+        sha="a"*40
+        digest="sha256:"+"b"*64
+        with patch.object(guard,"command",return_value=None) as cmd:
+            with self.assertRaises(guard.DeploymentError):guard.prepare_image(sha,ROOT,None,digest)
+            self.assertEqual(cmd.call_count,1)
+            self.assertEqual(cmd.call_args.args[:3],("docker","pull",guard.REPOSITORY+"@"+digest))
+        labels={"org.opencontainers.image.revision":"c"*40,"org.opencontainers.image.version":guard.VERSION}
+        with patch.object(guard,"command",return_value="ok") as cmd, patch.object(guard,"image_inspect",return_value={"Config":{"Labels":labels},"Id":"fixture"}):
+            with self.assertRaises(guard.DeploymentError):guard.prepare_image(sha,ROOT,None,digest)
+            self.assertEqual(cmd.call_count,1)
+        labels["org.opencontainers.image.revision"]=sha
+        with patch.object(guard,"command",return_value="ok") as cmd, patch.object(guard,"image_inspect",return_value={"Config":{"Labels":labels},"Id":"fixture"}):
+            self.assertEqual(guard.prepare_image(sha,ROOT,None,digest),("spdsongtag:beta-"+sha,"fixture"))
+            self.assertEqual(cmd.call_count,2)
+
     def test_existing_stack_exact(self):
         config, container, image = fixture()
         self.assertEqual(guard.validate_compose(config,"songtag",container,image), config["services"]["songtag"])
@@ -364,8 +380,8 @@ class DeployGuardTests(unittest.TestCase):
             with self.subTest(failure=failure), tempfile.TemporaryDirectory() as tmp:
                 root=pathlib.Path(tmp);repo=root/"repo";repo.mkdir()
                 (repo/"frontend").mkdir();(repo/"backend/spdsongtag").mkdir(parents=True)
-                (repo/"frontend/package.json").write_text('{"version":"0.7.6-beta.1"}')
-                (repo/"backend/spdsongtag/__init__.py").write_text('__version__ = "0.7.6-beta.1"')
+                (repo/"frontend/package.json").write_text('{"version":"0.7.7-beta.1"}')
+                (repo/"backend/spdsongtag/__init__.py").write_text('__version__ = "0.7.7-beta.1"')
                 original=repo/"compose.yaml";original.write_text("services: {}")
                 owner=root/"home";owner.mkdir()
                 config, old, image=fixture()

@@ -24,7 +24,7 @@ import tempfile
 CONTAINER = "spdsongtag"
 PROJECT = "spdsongtag"
 LEGACY_PROJECT = "src"
-VERSION = "0.7.6-beta.1"
+VERSION = "0.7.7-beta.1"
 REPOSITORY = "ghcr.io/spdpcbuild-dev/spdsongtag-beta"
 MARKER = "# SPDsongtag managed local dev image override"
 LABEL_PREFIX = "com.docker.compose."
@@ -629,7 +629,7 @@ def probe_image(image_id, user, environment=None, workdir=None):
                "assert p.is_file() and os.access(p,os.R_OK); "
                "assert importlib.util.find_spec('spdsongtag.__main__').origin==str(p); "
                "assert os.access('/app/frontend/dist/index.html',os.R_OK); "
-               "from spdsongtag import __version__; assert __version__=='0.7.6-beta.1'")
+               "from spdsongtag import __version__; assert __version__=='0.7.7-beta.1'")
         try:
             command(*cmd,"--entrypoint","python",image_id,"-c",probe)
         except DeploymentError as exc:
@@ -640,7 +640,7 @@ def probe_image(image_id, user, environment=None, workdir=None):
 
 
 def prepare_image(sha, repo, log, digest=None):
-    tagged = REPOSITORY + ("@" + digest if digest else ":" + VERSION)
+    tagged = REPOSITORY + ("@" + digest if digest else ":dev-" + VERSION)
     local = "spdsongtag:beta-" + sha
     pulled = command("docker", "pull", tagged, optional=True, log=log)
     if pulled is not None:
@@ -649,10 +649,7 @@ def prepare_image(sha, repo, log, digest=None):
         if labels.get("org.opencontainers.image.revision") == sha and labels.get("org.opencontainers.image.version") == VERSION:
             command("docker", "tag", tagged, local)
             return local, image["Id"]
-    print("Registry image unavailable or not pinned to the approved SHA; building locally.", flush=True)
-    command("docker", "build", "--label", "org.opencontainers.image.revision=" + sha,
-            "--label", "org.opencontainers.image.version=" + VERSION, "-t", local, str(repo), log=log)
-    return local, image_inspect(local)["Id"]
+    raise DeploymentError("Verified GHCR image unavailable or revision/version mismatch; stopped before replacing the container. No local build.")
 
 
 def deploy(sha, repo, digest=None):
@@ -663,7 +660,7 @@ def deploy(sha, repo, digest=None):
             "Use a clean checkout of the exact verified commit")
     require(json.loads((repo / "frontend/package.json").read_text())["version"] == VERSION and
             re.search(r'__version__\s*=\s*["\']' + re.escape(VERSION) + r'["\']', (repo / "backend/spdsongtag/__init__.py").read_text()),
-            "Approved checkout does not identify SPDsongtag 0.7.6-beta.1")
+            "Approved checkout does not identify SPDsongtag 0.7.7-beta.1")
     initial = inspect(CONTAINER)
     require(initial["State"]["Running"], "SPDsongtag must be running before this upgrade")
     project = (initial["Config"].get("Labels") or {}).get(LABEL_PREFIX + "project", "")

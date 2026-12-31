@@ -6,6 +6,8 @@
 
 Self-hosted Music Library Tagger & Organizer.
 
+> DEV: development candidate 0.7.7-beta.1; the published beta and its installation instructions below remain 0.7.6-beta.1 until separate acceptance. Follow [STATUS](docs/STATUS.md) for verified preview availability.
+
 **0.7.6-beta.1 — first public beta, not a stable release.** Real metadata-only scanning, MusicBrainz album matching, artwork, preview, write and undo, manual library organization and controlled automation. Always review changes and test on copies before changing your library.
 
 [Project page](https://spdpcbuild-dev.github.io/spdsongtag/) · [Releases](https://github.com/spdpcbuild-dev/spdsongtag/releases) · [Container package](https://github.com/users/spdpcbuild-dev/packages/container/package/spdsongtag-beta) · [Plan](docs/PLAN.md) · [Status](docs/STATUS.md) · [Release readiness](docs/PUBLICATION_CHECKLIST.md) · [Security](SECURITY.md)

@@ -21,7 +21,7 @@ def register_automation(app, worker, logged, mutate):
 
     @app.get("/api/automation/report", dependencies=[Depends(logged)])
     def report(run_id: int | None = Query(None, ge=1), page: int = Query(1, ge=1, le=100000),
-               limit: int = Query(30, ge=1, le=200), sort: Literal["created", "state", "path"] = "created",
+               limit: int = Query(30, ge=1, le=200), sort: Literal["created", "state", "path", "details"] = "created",
                direction: Literal["asc", "desc"] = "desc",
                category: Literal["matched","review","cover_selected","changed","skipped","errors"] | None = None):
         return automation.report(run_id, page, limit, sort, direction,category)

@@ -369,6 +369,7 @@ class Automation:
     def protected(self, c, album_id):
         # Preserve manual edits and explicit Undo. Do not autonomously redo what the owner
         # reversed or use stale state after journal recovery conflicts.
+        if c.execute("SELECT 1 FROM albums WHERE id=? AND deferred=1",(album_id,)).fetchone():return True
         return bool(c.execute(
             """SELECT 1 FROM automation_owner_selections s WHERE s.album_id=?
               UNION ALL SELECT 1 FROM albums a JOIN files f ON f.group_key=a.group_key
@@ -877,14 +878,14 @@ class Automation:
         else:
             raise SafetyError("invalid_report_category")
 
-        order={"created":"created","path":"path COLLATE NOCASE","state":"state"}[sort]
+        order={"created":"created","path":"path COLLATE NOCASE","state":"state","details":"COALESCE(reason,error,source,'') COLLATE NOCASE"}[sort]
         count=c.execute("SELECT COUNT(*) AS n FROM ("+query+")",args).fetchone()["n"]
         rows=c.execute("SELECT * FROM ("+query+") ORDER BY "+order+" "+direction.upper()+",id LIMIT ? OFFSET ?",
                        (*args,limit,(page-1)*limit))
         return count,[dict(r) for r in rows]
 
     def report(self, run_id=None, page=1, limit=30, sort="created", direction="desc",category=None):
-        order = {"created": "j.created", "state": "j.state", "path": "j.path COLLATE NOCASE"}
+        order = {"created": "j.created", "state": "j.state", "path": "j.path COLLATE NOCASE", "details": "COALESCE(j.fields,j.error,p.source,'') COLLATE NOCASE"}
         if (sort not in order or direction not in ("asc","desc") or page<1 or not 1<=limit<=200 or
                 category not in (None,"matched","review","cover_selected","changed","skipped","errors")):
             raise SafetyError("invalid_report")

@@ -75,6 +75,7 @@ def create_match_job(db,scope="",album_ids=None,force=False,c=None):
     if scope:query+=" AND (f.path=? OR substr(f.path,1,length(?)+1)=?||'/')";args.extend([scope]*3)
     if album_ids:
         query+=" AND a.id IN ("+",".join("?" for _ in album_ids)+")";args.extend(album_ids)
+    query+=" AND a.deferred=0"
     if not force:query+=" AND a.state IN ('pending','unmatched','error')"
     c.execute("INSERT OR IGNORE INTO job_items(job_id,target) SELECT ?,CAST(q.id AS TEXT) FROM ("+query+") q",(jid,*args))
     return jid
@@ -484,13 +485,13 @@ class Worker:
 
     def match(self,album_id):
         album=self.db.one("SELECT * FROM albums WHERE id=?",(album_id,))
-        if not album:return
+        if not album or album["deferred"]:return
         files=self.db.all("SELECT * FROM files WHERE group_key=? AND missing=0 AND error IS NULL ORDER BY path LIMIT 351",(album["group_key"],))
         if not files:return
         candidates,state=find_candidates(self.providers,album,files,self.db.setting("acoustid_key",""))
         with self.mutation_lock,self.db.connect(immediate=True) as c:
-            current=c.execute("SELECT version,updated FROM albums WHERE id=?",(album_id,)).fetchone()
-            if not current or current["version"]!=album["version"] or current["updated"]!=album["updated"]:
+            current=c.execute("SELECT version,updated,deferred FROM albums WHERE id=?",(album_id,)).fetchone()
+            if not current or current["deferred"] or current["version"]!=album["version"] or current["updated"]!=album["updated"]:
                 raise SafetyError("stale_proposal")
             c.execute("UPDATE albums SET candidates=?,state=?,score=?,reason=?,selected=NULL,version=NULL,updated=? WHERE id=?",
                       (dumps(candidates),state if candidates else "unmatched",candidates[0]["score"] if candidates else None,state,now(),album_id))
@@ -511,32 +512,31 @@ class Worker:
     def manual(self,album_id,file_id,changes):
         with self.mutation_lock,self.db.connect(immediate=True) as c:
             a=c.execute("SELECT * FROM albums WHERE id=?",(album_id,)).fetchone()
-            f=c.execute("SELECT * FROM files WHERE id=? AND missing=0 AND error IS NULL",(file_id,)).fetchone()
-            if not a or not f or a["group_key"]!=f["group_key"]:raise SafetyError("file_missing")
-            old=loads(f["tags"],{})
-            new={k:v for k,v in changes.items() if k in BASE_FIELDS and isinstance(v,str) and v.strip()}
-            if not new:raise SafetyError("invalid_tag")
-            existing=[dict(r) for r in c.execute("SELECT * FROM proposals WHERE album_id=? AND version=? AND applied=0",(album_id,a["version"]))]
-            prior=next((r for r in existing if r["file_id"]==file_id),None)
-            if prior:
-                if (prior["digest"],prior["mtime_ns"],prior["size"])!=(f["digest"],f["mtime_ns"],f["size"]):
-                    raise SafetyError("stale_proposal")
-                previous=loads(prior["new"],{})
-                # A legacy manual proposal consists solely of explicit edits.
-                manual_fields=set(previous.get("_manual_fields", [k for k in previous if k in BASE_FIELDS] if prior["source"]=="manual" else []))
-                new={**previous,**new,"_manual_fields":sorted(manual_fields|set(new))}
-                source=prior["source"] if prior["source"]!="manual" else "manual"
-                score=prior["score"]
-            else:
-                new={**new,"_manual_fields":sorted(new)}
-                source="manual";score=100
+            if not a:raise SafetyError("album_not_found")
+            files=[dict(r) for r in c.execute("SELECT * FROM files WHERE group_key=? AND missing=0 AND error IS NULL",(a["group_key"],))]
+            targets=[f for f in files if file_id is None or f["id"]==file_id]
+            if not targets:raise SafetyError("file_missing")
+            updates={k:v for k,v in changes.items() if k in BASE_FIELDS and isinstance(v,str) and v.strip()}
+            if not updates:raise SafetyError("invalid_tag")
+            existing={r["file_id"]:dict(r) for r in c.execute("SELECT * FROM proposals WHERE album_id=? AND version=? AND applied=0",(album_id,a["version"]))}
             version=uuid.uuid4().hex
-            for row in existing:
-                if row["file_id"]==file_id:continue
+            for f in targets:
+                old=loads(f["tags"],{})
+                prior=existing.get(f["id"])
+                if prior:
+                    if (prior["digest"],prior["mtime_ns"],prior["size"])!=(f["digest"],f["mtime_ns"],f["size"]):
+                        raise SafetyError("stale_proposal")
+                    previous=loads(prior["new"],{})
+                    manual_fields=set(previous.get("_manual_fields", [k for k in previous if k in BASE_FIELDS] if prior["source"]=="manual" else []))
+                    new={**previous,**updates,"_manual_fields":sorted(manual_fields|set(updates))}
+                    source=prior["source"];score=prior["score"]
+                else:
+                    new={**updates,"_manual_fields":sorted(updates)}
+                    source="manual";score=100
+                existing[f["id"]]={"file_id":f["id"],"source":source,"score":score,"old":dumps(old),"new":dumps(new),"digest":f["digest"],"mtime_ns":f["mtime_ns"],"size":f["size"]}
+            for row in existing.values():
                 c.execute("""INSERT INTO proposals(album_id,file_id,version,source,score,old,new,digest,mtime_ns,size) VALUES(?,?,?,?,?,?,?,?,?,?)""",
                           (album_id,row["file_id"],version,row["source"],row["score"],row["old"],row["new"],row["digest"],row["mtime_ns"],row["size"]))
-            c.execute("""INSERT INTO proposals(album_id,file_id,version,source,score,old,new,digest,mtime_ns,size) VALUES(?,?,?,?,?,?,?,?,?,?)""",
-                      (album_id,file_id,version,source,score,dumps(old),dumps(new),f["digest"],f["mtime_ns"],f["size"]))
             c.execute("UPDATE albums SET version=?,state='selected',updated=? WHERE id=?",(version,now(),album_id))
             self.automation.protect_selection(c,album_id)
             return version

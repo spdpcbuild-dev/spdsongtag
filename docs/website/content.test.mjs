@@ -5,10 +5,11 @@ import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {parseContent,releaseNotes,loadContent} from './content.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
+const version=JSON.parse(await fs.readFile(path.join(here,'../../frontend/package.json'),'utf8')).version;
 const raw=await fs.readFile(path.join(here,'content.en.md'),'utf8');
 test('real bilingual content and public/private variants',async()=>{
- const p=await loadContent(here,'0.7.6-beta.1',true);
- const d=await loadContent(here,'0.7.6-beta.1',false);
+ const p=await loadContent(here,version,true);
+ const d=await loadContent(here,version,false);
  assert.equal(p.en.badge,'PUBLIC BETA');assert.equal(p.pl.badge,'PUBLICZNA BETA');
  assert.equal(d.en.badge,'PRIVATE DEVELOPMENT PREVIEW');assert.equal(p.en.features.length,6);
  assert.equal(p.pl.images.length,7);assert.ok(p.pl.releaseNotes.length>=3);assert.equal(p.pl.releaseNotes.length,p.en.releaseNotes.length);
