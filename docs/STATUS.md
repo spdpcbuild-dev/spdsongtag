@@ -89,3 +89,9 @@ Opublikowano 31.12.2026 po jawnej zgodzie właściciela, na domyślnej gałęzi 
 - [CI](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52947737518): geometria w rzeczywistej przeglądarce (PL/EN × jasny/ciemny × 320/390/600/1440), testy deterministyczne oraz AMD64/ARM64 PASS. Pierwszy test health Compose ARM64 nie przeszedł, ponowienie dokładnej rewizji PASS. Rzeczywisty MusicBrainz osobny FAIL.
 - [Audyt obrazu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52947796509): obie architektury, prywatność/SBOM, bramka zero Critical, konfiguracja/warstwy i anonimowe pobrania PASS; uzupełniono opis istniejącego prerelease i dodatkowy załącznik audytu. Bez awansu stable.
 - [Strona produktu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52949299828): rzeczywisty Chrome EN/PL × jasny/ciemny, 28 zrzutów lokalizowanych i publikacja Pages PASS. Niezależny odczyt strony live w tej kontroli niedostępny. [Chronione wdrożenie](DEPLOYMENT-0.7.7-beta.1.md); środowisko właściciela niepotwierdzone.
+
+## Direct single-album save / Bezpośredni zapis albumu
+
+EN: 31 December 2026: Save and Save and next now submit only the selected proposals and fields with tag overwrite and artwork enabled. Existing embedded artwork retains its protection unless explicitly selected for replacement with the supported manual-upload flow. Bulk confirmation remains unchanged. Save and next advances only after verified completion; failure or skips keep the album open. CI pending; no image refresh yet.
+
+PL: 31.12.2026: Zapis i Zapisz i następny zlecają wyłącznie zaznaczone propozycje i pola z zapisem tagów oraz okładki. Istniejące okładki pozostają chronione, chyba że jawnie wybrano ich zastąpienie własnym plikiem. Potwierdzanie operacji masowych bez zmian. Zapisz i następny przechodzi dalej tylko po zweryfikowanym zapisie; błąd lub pominięcia pozostawiają bieżący album. CI oczekuje; obrazu jeszcze nie odświeżono.

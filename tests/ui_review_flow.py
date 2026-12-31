@@ -39,8 +39,11 @@ def run(browser,directory):
         page.locator("[role=dialog]").get_by_label("Gatunek",exact=True).fill("QA edition")
         page.locator("[role=dialog]").get_by_role("button",name="Zapisz",exact=True).click()
         expect(page.get_by_role("button",name="Zapisz i następny",exact=True)).to_be_enabled()
-        page.get_by_role("button",name="Zapisz i następny",exact=True).click()
-        page.locator("[role=dialog]").get_by_role("button",name="Zapisz tagi",exact=True).click()
+        with page.expect_request(lambda request:request.url.endswith("/api/jobs/apply") and request.method=="POST") as submitted:
+            page.get_by_role("button",name="Zapisz i następny",exact=True).click()
+        body=submitted.value.post_data_json
+        assert body["confirmed"] and body["overwrite"] and body["artwork"] and body["proposal_ids"],body
+        expect(page.locator("[role=dialog]")).to_have_count(0)
         page.wait_for_function("()=>location.hash==='#review'")
         page.get_by_role("button",name="Menu",exact=True).click()
         page.locator(".sidebar").get_by_role("button",name="Biblioteka",exact=True).click()

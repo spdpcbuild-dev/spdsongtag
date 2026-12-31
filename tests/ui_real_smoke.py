@@ -238,9 +238,11 @@ def browser_test(browser,directory):
         assert api(page,"/api/albums")["items"][0]["state"]=="matched"
         expect(page.locator("table.diff tbody tr").first).to_be_visible()
         assert same_originals(),"Preview mutated files"
-        page.locator(".applybar").get_by_role("button",name="Zastosuj wybrane").click()
-        expect(dialog.get_by_role("switch").first).to_have_attribute("aria-checked","false")
-        dialog.get_by_role("button",name="Zapisz tagi",exact=True).click()
+        with page.expect_request(lambda request:request.url.endswith("/api/jobs/apply") and request.method=="POST") as submitted:
+            page.locator(".applybar").get_by_role("button",name="Zastosuj wybrane").click()
+        body=submitted.value.post_data_json
+        assert body["confirmed"] and body["overwrite"] and body["artwork"] and body["proposal_ids"] and not body.get("all_certain"),body
+        expect(dialog).to_have_count(0)
         applied=wait_until(lambda:completed(page,"apply",match["id"]))
         changed={p.name:sha(p) for p in album.glob("*.flac")}
         assert changed.keys()==orig.keys() and all(changed[k]!=orig[k] for k in orig),"Real tag writes did not change each file"
@@ -406,8 +408,8 @@ def browser_test(browser,directory):
         page.get_by_role("dialog").get_by_role("button",name="Potwierdź",exact=True).click()
         last=wait_until(lambda:completed(page,"undo",applied["id"]))["id"]
         assert same_originals(),"Bulk Undo did not restore original bytes"
-        # Manual edit must merge into the active provider preview and overwrite
-        # ONLY the explicitly edited field with the global overwrite toggle off.
+        # Manual edit must merge into the active provider preview. Direct Save
+        # writes the selected fields together; backend protection tests cover bulk/automation.
         nav(page,"Biblioteka")
         page.get_by_role("button",name="Albumy",exact=True).click()
         page.get_by_role("button",name="Otwórz album: Fixture Album").locator(".album-name").click()
@@ -424,9 +426,11 @@ def browser_test(browser,directory):
         expect(page.locator("table.diff")).to_contain_text("QA explicit manual title")
         merged=next(p["new"] for p in api(page,f"/api/albums/{aid}")["proposals"] if p["file_id"]==first["file_id"])
         assert merged["_manual_fields"]==["title"] and merged["release_id"]==first["new"]["release_id"],merged
-        page.locator(".applybar").get_by_role("button",name="Zastosuj wybrane").click()
-        expect(dialog.get_by_role("switch").first).to_have_attribute("aria-checked","false")
-        dialog.get_by_role("button",name="Zapisz tagi",exact=True).click()
+        with page.expect_request(lambda request:request.url.endswith("/api/jobs/apply") and request.method=="POST") as submitted:
+            page.locator(".applybar").get_by_role("button",name="Zastosuj wybrane").click()
+        body=submitted.value.post_data_json
+        assert body["confirmed"] and body["overwrite"] and body["artwork"] and body["proposal_ids"] and not body.get("all_certain"),body
+        expect(dialog).to_have_count(0)
         last=wait_until(lambda:completed(page,"apply",last))["id"]
         from spdsongtag.tags import read_audio
         with (album/sorted(orig)[0]).open("rb") as f:
