@@ -10,6 +10,8 @@ import os
 import re
 import stat
 import string
+import threading
+import time
 import unicodedata
 import uuid
 from pathlib import PurePosixPath
@@ -333,6 +335,8 @@ class Organizer:
     def __init__(self, db, cfg):
         self.db = db
         self.cfg = cfg
+        self._sort_lock = threading.Lock()
+        self._sort_cache = None
         with self.db.connect() as c:
             c.executescript(SCHEMA)
 
@@ -649,7 +653,7 @@ class Organizer:
                 "files": files, "steps": steps, "before_inventory": inventory, "after_inventory": after_inventory,
                 "settings": settings}
 
-    def preview(self, album_ids=None, scope="", page=1, limit=50, sort="folder", direction="asc", source="matched", matched_only=False):
+    def preview(self, album_ids=None, scope="", page=1, limit=50, sort="folder", direction="asc", source="matched", matched_only=False, background_sort=False):
         if source not in {"matched","tags"}:
             raise SafetyError("invalid_organization_source")
         settings = self._settings()
@@ -676,12 +680,13 @@ class Organizer:
             where.append("(" + confirmed + ")")
         query = " FROM albums a WHERE " + " AND ".join(where)
         total = self.db.one("SELECT COUNT(*) AS n" + query, args)["n"]
+        matched_stamp = "(CASE WHEN " + confirmed + " THEN COALESCE((SELECT MAX(COALESCE(j.changed,j.created)) FROM proposals p JOIN journal j ON j.proposal_id=p.id WHERE p.album_id=a.id AND p.version=a.version AND p.applied=1 AND j.state='applied'),a.updated) ELSE 0 END)"
         columns = {"folder": "search_casefold(a.folder)", "album_id": "a.id",
                    "title": "search_casefold(a.title)", "artist": "search_casefold(a.artist)",
-                   "indexed_files": "indexed_files", "recent": "(CASE WHEN " + confirmed + " THEN a.updated ELSE 0 END)"}
+                   "indexed_files": "indexed_files", "recent": matched_stamp}
         select = """SELECT a.*,(SELECT COUNT(*) FROM files f
              WHERE f.group_key=a.group_key AND f.missing=0) AS indexed_files,
-             (CASE WHEN """ + confirmed + """ THEN a.updated ELSE 0 END) AS matched_at"""
+             """ + matched_stamp + " AS matched_at"
         def plan(album):
             plan_id = uuid.uuid4().hex
             try:
@@ -694,23 +699,81 @@ class Organizer:
                 if isinstance(exc, OrganizationReason):
                     document["error_detail"] = exc.detail
             return plan_id, document, state, error
-        if sort in {"state", "file_changes"}:
-            # These columns describe actual preview outcomes; SQL cannot infer
-            # them from indexed tags alone. Verify the full filtered result and
-            # sort before paging. Persist only the requested page, rechecking it.
-            candidates = self.db.all(select + query + " ORDER BY a.id", args)
-            keys = {}
-            for album in candidates:
-                _, document, state, _ = plan(album)
-                keys[album["id"]] = state if sort == "state" else sum(f["before"] != f["after"] for f in document["files"])
-            candidates.sort(key=lambda album: keys[album["id"]], reverse=direction=="desc")
-            albums = candidates[(page-1)*limit:page*limit]
+        if sort in {"state", "file_changes", "title", "artist"}:
+            # Preview outcomes and canonical names require checking real files.
+            # Only one asynchronous read-only index pass at a time; retain small
+            # sort keys, not thousands of plans. Replan only the visible page.
+            light = select.replace("SELECT a.*", "SELECT a.id,a.updated,a.state,a.version,a.selected")
+            candidates = self.db.all(light + query + " ORDER BY a.id", args)
+            signature = tuple((row["id"],row["updated"],row["state"],row["version"],row["selected"],row["indexed_files"]) for row in candidates)
+            def full(album_id):
+                return self.db.one(select + " FROM albums a WHERE a.id=?", (album_id,))
+            def calculate(cache=None):
+                keys = {}
+                for item in candidates:
+                    if cache is not None and cache["cancelled"].is_set():
+                        return
+                    album = full(item["id"])
+                    if album is None:
+                        if cache is not None:
+                            cache["error"] = "preview_changed"
+                            return
+                        raise SafetyError("preview_changed")
+                    _, document, state, _ = plan(album)
+                    keys[item["id"]] = {
+                        "state": state,
+                        "file_changes": sum(f["before"] != f["after"] for f in document["files"]),
+                        "title": folded(document.get("album_title", album["title"])),
+                        "artist": folded(document.get("album_artist", album["artist"])),
+                    }
+                    if cache is not None:
+                        cache["done"] = len(keys)
+                if cache is None:
+                    return keys
+                cache["keys"] = keys
+                cache["completed_at"] = time.monotonic()
+            if background_sort:
+                cache_key = (dumps(settings),scope,tuple(album_ids),source,matched_only,signature)
+                with self._sort_lock:
+                    cache = self._sort_cache
+                    if cache and (cache["key"] != cache_key or cache["cancelled"].is_set()) and cache["thread"].is_alive():
+                        cache["cancelled"].set()
+                        return {"sorting": True, "done": 0, "total": total}
+                    if cache is None or cache["key"] != cache_key or cache["cancelled"].is_set() or (cache["keys"] is not None and time.monotonic()-cache.get("completed_at",0)>300):
+                        cache = {"key":cache_key,"cancelled":threading.Event(),"done":0,"keys":None,"error":None}
+                        def run():
+                            try:
+                                calculate(cache)
+                            except Exception:
+                                cache["error"] = "organization_error"
+                        cache["thread"] = threading.Thread(target=run, daemon=True, name="organizer-preview-order")
+                        self._sort_cache = cache
+                        cache["thread"].start()
+                    if cache["error"]:
+                        cache["cancelled"].set()
+                        raise SafetyError(cache["error"])
+                    if cache["keys"] is None:
+                        return {"sorting": True, "done": cache["done"], "total": total}
+                    keys = cache["keys"]
+            else:
+                keys = calculate()
+            candidates.sort(key=lambda album: keys[album["id"]][sort], reverse=direction=="desc")
+            albums = [full(row["id"]) for row in candidates[(page-1)*limit:page*limit]]
+            if any(album is None for album in albums):
+                raise SafetyError("preview_changed")
         else:
             order = columns[sort] + (" DESC" if direction == "desc" else " ASC")
             albums = self.db.all(select + query + " ORDER BY " + order + ",a.id LIMIT ? OFFSET ?", (*args, limit, (page-1)*limit))
         result = []
         for album in albums:
             plan_id, document, state, error = plan(album)
+            if sort in {"state","file_changes","title","artist"}:
+                actual = {"state":state,"file_changes":sum(f["before"]!=f["after"] for f in document["files"]),
+                          "title":folded(document.get("album_title",album["title"])),
+                          "artist":folded(document.get("album_artist",album["artist"]))}
+                if actual[sort] != keys[album["id"]][sort]:
+                    self.cancel_preview_sort()
+                    raise SafetyError("preview_changed")
             # Store a readable identity at preview time. Several distinct
             # album/recording groups can legitimately share one physical
             # folder, including skipped individual tracks. Never conflate
@@ -727,6 +790,11 @@ class Organizer:
         return {"items": result, "total": total, "page": page, "limit": limit, "source":source,
                 "page_counts": {state: sum(item["state"] == state for item in result)
                                 for state in ("ready", "skipped", "unchanged")}}
+
+    def cancel_preview_sort(self):
+        with self._sort_lock:
+            if self._sort_cache:
+                self._sort_cache["cancelled"].set()
 
     @staticmethod
     def _display(row):

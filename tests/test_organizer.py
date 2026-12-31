@@ -117,6 +117,42 @@ class OrganizerTest(unittest.TestCase):
         self.assertEqual(unfiltered["items"][0]["album_id"],pending)
         self.assertEqual(unfiltered["items"][0]["state"],"skipped")
 
+    def test_background_outcome_sort_is_global_and_cached(self):
+        import time
+        older, _ = self.album("albums/Fixture Artist/Alpha")
+        latest, _ = self.album("albums/Fixture Artist/Zulu",
+            tracks=[("01.flac",1,1,1,"First",""),("02.flac",1,1,2,"Second","")])
+        self.settings()
+        with patch.object(self.org,"_plan",wraps=self.org._plan) as spy:
+            for _ in range(100):
+                first=self.org.preview(sort="file_changes",direction="desc",matched_only=True,limit=1,background_sort=True)
+                if not first.get("sorting"):
+                    break
+                time.sleep(.05)
+            self.assertFalse(first.get("sorting"))
+            self.assertEqual(first["items"][0]["album_id"],latest)
+            before=spy.call_count
+            second=self.org.preview(sort="file_changes",direction="desc",matched_only=True,limit=1,page=2,background_sort=True)
+            self.assertEqual(second["items"][0]["album_id"],older)
+            self.assertEqual(spy.call_count-before,1,"only the displayed page is replanned")
+            self.org.cancel_preview_sort()
+
+    def test_recent_twenty_applied_albums_precede_pending(self):
+        ids=[]
+        for n in range(20):
+            aid,_=self.album(f"albums/Fixture Artist/Album-{n:02}")
+            ids.append(aid)
+        pending,_=self.album("albums/Fixture Artist/Unrecognized")
+        self.settings()
+        with self.db.connect() as c:
+            for n,aid in enumerate(ids):
+                c.execute("UPDATE albums SET state='applied',updated=? WHERE id=?", (n+1,aid))
+            c.execute("UPDATE albums SET state='pending',version=NULL,selected=NULL,updated=999 WHERE id=?",(pending,))
+        result=self.org.preview(sort="recent",direction="desc",matched_only=True,limit=20)
+        self.assertEqual(result["total"],20)
+        self.assertEqual([x["album_id"] for x in result["items"]],list(reversed(ids)))
+        self.assertTrue(all(x["state"]=="ready" for x in result["items"]))
+
     def test_single_rename_and_undo_preserve_bytes_index_and_active_tag_journal(self):
         aid, files = self.album()
         fid, path, digest = files[0]
