@@ -296,6 +296,30 @@ def browser_test(browser,directory):
             if toggle.get_attribute("aria-checked")=="false":toggle.click()
         page.get_by_role("button",name="Zapisz ustawienia").click()
         expect(page.get_by_text("Ustawienia zapisane.",exact=True)).to_be_visible()
+        # Hold a preview in the actual organizer UI; validate geometry before
+        # resuming the real backend flow. No fixture files are changed.
+        preview_url="**/api/organizer/preview"
+        page.route(preview_url,lambda route:route.fulfill(json={"sorting":True,"done":0,"total":50}))
+        page.get_by_role("button",name="Przygotuj podgląd").click()
+        controls=page.locator(".organizer-preview-controls")
+        expect(controls).to_be_visible()
+        for language in ("pl","en"):
+            for theme in ("dark","light"):
+                for width in (320,390,600,1440):
+                    page.set_viewport_size({"width":width,"height":1000})
+                    cancel=controls.get_by_role("button",name="Przerwij podgląd" if language=="pl" else "Cancel preview")
+                    row=controls.bounding_box()
+                    bar=controls.locator("progress").bounding_box()
+                    button=cancel.bounding_box()
+                    assert row and bar and button
+                    assert abs(row["x"]+row["width"]-button["x"]-button["width"])<=2, (width,language,theme,row,button)
+                    assert (button["x"]>=bar["x"]+bar["width"]+10 or button["y"]>=bar["y"]+bar["height"]+10), (width,language,theme,bar,button)
+                    overflow(page,"organizer progress "+str(width))
+                page.get_by_role("button",name="Zmień motyw" if language=="pl" else "Change theme").click()
+            page.get_by_role("button",name="Zmień język" if language=="pl" else "Change language").click()
+        controls.get_by_role("button",name="Przerwij podgląd").click()
+        expect(controls).to_have_count(0)
+        page.unroute(preview_url)
         page.get_by_role("button",name="Przygotuj podgląd").click()
         preview_row=page.locator(".rename-table tbody tr").first
         expect(preview_row).to_be_visible()

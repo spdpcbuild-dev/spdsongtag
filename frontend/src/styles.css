@@ -473,3 +473,8 @@ button.nav.active{background:var(--hover);color:var(--accent);border-color:var(-
 @media(max-width:700px){
  .filters:not(.history-filters)>select{flex:1 0 100%;width:100%;min-width:0;max-width:100%}
 }
+
+/* Keep the cancel action at the right edge, separated from progress at every width. */
+.organizer-preview-controls{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin-top:8px}
+.organizer-preview-controls progress{flex:1 1 80px;min-width:0;width:100%;margin:0}
+.organizer-preview-controls button{flex:0 0 auto;max-width:100%}

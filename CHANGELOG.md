@@ -3,12 +3,14 @@
 ## 0.7.7-beta.1 — public beta / publiczna beta
 
 ### English
+- Align the organizer's Cancel preview button to the right, with a clear gap from progress at mobile and desktop widths.
 - Sortable result tables with independent persistent column and direction preferences.
 - Organizer prioritizes recently matched albums and integrates verified metadata/file naming.
 - Sequential review, deferred album filtering, and controlled manual album/track metadata and artwork editing.
 - Separate beta prerelease, retaining prior version and rollback image; no stable promotion.
 
 ### Polski
+- Przycisk Przerwij podgląd wyrównany do prawej krawędzi z odstępem od paska postępu na telefonach i komputerach.
 - Sortowalne tabele wyników z osobno zapamiętywaną kolumną i kierunkiem.
 - Organizator priorytetyzuje ostatnio dopasowane albumy i wykorzystuje zweryfikowane metadane do nazw.
 - Sekwencyjna weryfikacja, filtr odłożonych i kontrolowana ręczna edycja metadanych albumu/utworów i okładki.

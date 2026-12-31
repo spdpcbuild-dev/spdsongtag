@@ -67,3 +67,9 @@ Opublikowano 31.12.2026 po jawnej zgodzie właściciela, na domyślnej gałęzi 
 - [Audyt i publikacja obrazu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52912752538): oba obrazy przebudowane, prywatność, konfiguracja/warstwy rejestru, anonimowe pobrania i niezmienny digest zweryfikowane; SBOM i audyt przy release. Zero Critical; dopasowania pakiet/advisory Grype na architekturę: 53 High, 108 Medium, 21 Low, 2 Negligible. Nie deklarujemy braku podatności, pozostałe wymagają przeglądu i aktualizacji zależności przed stable. Testować na kopiach, wyłącznie zaufany LAN/VPN.
 - [Strona DEV](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52912715652) i [publikacja beta Pages](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52914123052) PASS, rzeczywiste zrzuty EN/PL × jasny/ciemny. Obie strony live HTTP 200, wszystkie 28 zrzutów SHA-256 zgodne z manifestem (kod aplikacji `db6a31e658bbde837b69ac58b6c09b4995bde470`); rewizja wydania zawiera ten sam kod oraz zrzuty, dokumentację i korektę testu mobile.
 - [Bezpieczna aktualizacja istniejącej instalacji](DEPLOYMENT-0.7.7-beta.1.md). Nie wykonywano ani nie potwierdzano wdrożenia na hoście właściciela. Zachować poprzednią kopię danych i digest.
+
+## Organizer preview alignment / Wyrównanie podglądu organizatora
+
+EN: 31 December 2026: right-aligned Cancel preview with a separate progress bar and responsive gap. Version unchanged. Vite build passed; real browser and image gates pending on GitHub Actions. No changes to cancellation or write behavior.
+
+PL: 31.12.2026: przycisk Przerwij podgląd wyrównany do prawej krawędzi z odrębnym paskiem postępu i responsywnym odstępem. Wersja bez zmian. Build Vite PASS; testy przeglądarkowe i bramki obrazu oczekują w GitHub Actions. Bez zmiany anulowania i zapisu.
