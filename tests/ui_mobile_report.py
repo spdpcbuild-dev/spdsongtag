@@ -335,9 +335,16 @@ def main():
         page.once("dialog",lambda dialog:dialog.dismiss())
         preview.get_by_role("button",name="Uruchom porządkowanie").click()
         assert not any(path=="/api/organizer/apply" for path,q in seen)
-        # Sorting direction persists through navigating away and a fresh page load.
-        preview.get_by_role("button",name="Album / katalog").click()
-        expect(preview.locator("th[aria-sort=descending]")).to_be_visible()
+        # New default is most recent match descending. Selecting folder starts
+        # ascending; clicking the same header reverses. Persist the final sort.
+        expect(preview.locator("th[aria-sort=descending]")).to_contain_text("Ostatnie dopasowanie")
+        assert preview_requests[-1]["sort"]=="recent" and preview_requests[-1]["direction"]=="desc"
+        folder_head=preview.locator("thead th").get_by_role("button",name="Album / katalog")
+        folder_head.click()
+        expect(preview.locator("th[aria-sort=ascending]")).to_contain_text("Album / katalog")
+        expect(preview.get_by_role("button",name="Przygotuj podgląd")).to_be_enabled()
+        folder_head.click()
+        expect(preview.locator("th[aria-sort=descending]")).to_contain_text("Album / katalog")
         expect(preview.get_by_role("button",name="Przygotuj podgląd")).to_be_enabled()
         expect(preview.locator("tbody tr").first).to_contain_text("Fixture album 6")
         page.reload()
