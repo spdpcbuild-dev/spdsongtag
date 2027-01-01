@@ -73,6 +73,8 @@ def browser_test(browser,directory):
             query.fill("łuna_a")
             page.locator(".album-table tbody tr").first.get_by_role("button",name=("Otwórz album: " if lang=="pl" else "Open album: ")+"Łuna_A").click()
             expect(page.locator(".albumdetails .definition")).to_contain_text("1 utwór" if lang=="pl" else "1 track")
+            tiles=[page.locator(".album-scores .confidence").nth(i).bounding_box() for i in (0,1)]
+            assert tiles[1]["y"]-tiles[0]["y"]-tiles[0]["height"]>=8,(lang,width,tiles)
             # The mobile Tag/Artwork score tiles must not touch or overflow.
             # Exercise the actual album route at phone and small tablet widths.
             for album_width in (320,360,390,430,768):

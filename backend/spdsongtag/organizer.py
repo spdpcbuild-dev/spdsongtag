@@ -273,10 +273,11 @@ def local_candidate(rows, embedded):
 
 
 def sample_values():
-    candidate = {"artist": "Fixture Artist", "title": "Fixture Album", "originaldate": "2020", "date": "2024"}
-    single = {"artist": "Fixture Artist", "mainartist": "Fixture Artist", "title": "Fixture Track",
+    # Shown to users as the name template preview.
+    candidate = {"artist": "Example Artist", "title": "Example Album", "originaldate": "2020", "date": "2024"}
+    single = {"artist": "Example Artist", "mainartist": "Example Artist", "title": "Example Track",
               "track": 1, "disc": 1, "disctotal": 1}
-    multi = {**single, "artist": "Fixture Artist feat. Guest Artist", "guest": "Guest Artist",
+    multi = {**single, "artist": "Example Artist feat. Guest Artist", "guest": "Guest Artist",
              "track": 3, "disc": 2, "disctotal": 2}
     return {"folder": album_values(candidate), "file_single": track_values(candidate, single),
             "file_multi": track_values(candidate, multi)}

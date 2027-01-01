@@ -42,8 +42,8 @@ button.nav{position:relative;min-height:53px;padding:7px 10px;gap:12px;font-size
 .nav .nav-glyph svg{width:27px;height:27px}
 .nav:nth-of-type(2) .nav-glyph{color:var(--blue-icon);--icon-tint:var(--blue-icon)}
 .nav:nth-of-type(3) .nav-glyph{color:var(--amber-icon);--icon-tint:var(--amber-icon)}
-.nav:nth-of-type(4) .nav-glyph{color:var(--red-icon);--icon-tint:var(--red-icon)}
-.nav:nth-of-type(5) .nav-glyph,.nav:nth-of-type(6) .nav-glyph{color:var(--violet-icon);--icon-tint:var(--violet-icon)}
+.nav:nth-of-type(5) .nav-glyph{color:var(--red-icon);--icon-tint:var(--red-icon)}
+.nav:nth-of-type(6) .nav-glyph,.nav:nth-of-type(7) .nav-glyph{color:var(--violet-icon);--icon-tint:var(--violet-icon)}
 .nav-text{min-width:0;flex:1}
 button.nav:hover{background:var(--hover);border-color:var(--line)}
 button.nav.active{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface-top));border-color:color-mix(in srgb,var(--accent) 25%,var(--line))}
@@ -443,6 +443,8 @@ button.nav.active{background:var(--hover);color:var(--accent);border-color:var(-
 }
 
 /* QA: labels remain distinct from artwork status; organizer counters don't touch notices. */
+/* Tag and artwork tiles are stacked at every width; they must not touch. */
+.album-scores{display:grid;gap:10px}
 .album-scores .confidence>span:first-child{display:block}
 .album-scores .confidence:not(:first-child)>.small.muted+small{display:block;margin-top:5px}
 .organizer-selected-count{margin:10px 0;gap:8px;min-width:0}
@@ -478,3 +480,10 @@ button.nav.active{background:var(--hover);color:var(--accent);border-color:var(-
 .organizer-preview-controls{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin-top:8px}
 .organizer-preview-controls progress{flex:1 1 80px;min-width:0;width:100%;margin:0}
 .organizer-preview-controls button{flex:0 0 auto;max-width:100%}
+/* Automation: readable spacing between schedule fields and around the name templates. */
+.schedule-fields{display:grid;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.schedule-fields .schedule-zone{min-height:34px}
+.template-section{display:grid;gap:10px;margin-top:20px}
+.next-cycle{text-align:right}
+.next-paused{display:block;margin-top:2px}
+.tag-field-help{margin:4px 0 10px}

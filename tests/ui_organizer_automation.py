@@ -36,12 +36,21 @@ def test(browser, directory):
             if SHOTS:
                 page.screenshot(path=str(Path(SHOTS) / (name + ".png")), full_page=True)
 
+        def gaps(name):
+            # Consecutive schedule rows must never touch each other, the switch above or the one below.
+            values = page.evaluate("""() => { const f = document.querySelector('.schedule-fields');
+              const rows = [f.previousElementSibling.querySelector('.switch-copy'), ...f.children, f.nextElementSibling.querySelector('.switch-copy')];
+              return rows.slice(1).map((r, i) => r.getBoundingClientRect().top - rows[i].getBoundingClientRect().bottom) }""")
+            assert min(values) >= 10, (name, values)
+
         page.goto(url)
         page.locator("input[autocomplete=username]").fill(USER)
         page.locator("input[type=password]").first.fill(PASSWORD)
         page.locator("input[type=password]").nth(1).fill(PASSWORD)
         page.get_by_role("button", name="Utwórz konto i zaloguj się", exact=True).click()
         expect(page.locator(".sidebar")).to_be_visible()
+        menu = page.locator(".sidebar .navlabel, .sidebar .nav-text").all_inner_texts()
+        assert menu.index("BIBLIOTEKA") < menu.index("Organizacja biblioteki") < menu.index("ZARZĄDZANIE"), menu
         api("/jobs/scan", {"scope": "", "match_after": True})
         wait_until(lambda: api("/albums?state=matched")["total"] == 1)
 
@@ -49,10 +58,15 @@ def test(browser, directory):
         labels = ["Interwał (godziny)", "Godzina rozpoczęcia"]
         for label in labels:
             expect(page.get_by_label(label)).to_be_visible()
+        page.get_by_label("Godzina rozpoczęcia").fill("01:30")
+        expect(page.get_by_role("button", name="Wyczyść godzinę")).to_be_visible()
+        gaps("identify")
         shot("identify-pl")
+        page.get_by_role("button", name="Wyczyść godzinę").click()
         page.get_by_role("button", name="Porządkowanie folderów i nazw", exact=True).click()
         for label in labels:
             expect(page.get_by_label(label)).to_be_visible()
+        expect(page.locator(".template-examples")).to_contain_text("EXAMPLE ARTIST - 2020 - Example Album")
         for name in ("Uruchom teraz", "Wznów", "Zapisz ustawienia"):
             expect(page.get_by_role("button", name=name, exact=True)).to_be_visible()
         expect(page.get_by_role("switch", name="Automatyczny zapis zmian nazw")).to_have_attribute("aria-checked", "false")
@@ -66,8 +80,12 @@ def test(browser, directory):
         page.get_by_label("Godzina rozpoczęcia").fill("04:15")
         page.get_by_role("button", name="Zapisz ustawienia", exact=True).click()
         expect(page.get_by_text("Ustawienia zapisane.")).to_be_visible()
+        expect(page.get_by_text("dopiero po wznowieniu")).to_be_visible()
+        gaps("organize")
+        shot("organize-paused-pl")
         assert not dialogs, "preview-only settings need no write authorization"
         page.get_by_role("button", name="Wznów", exact=True).click()
+        expect(page.get_by_text("dopiero po wznowieniu")).to_have_count(0)
         page.get_by_role("button", name="Uruchom teraz", exact=True).click()
         tile = lambda label: page.locator(".report-tile").filter(has_text=label)
         expect(tile("Do zmiany (podgląd)").locator("strong")).to_have_text("1", timeout=15000)
