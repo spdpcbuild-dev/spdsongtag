@@ -15,7 +15,7 @@ from spdsongtag.config import Config
 from spdsongtag.db import DB
 from spdsongtag.jobs import request_cancel
 
-VERSIONS = {"0.7.7-beta.1", "0.7.6-beta.1", "0.7.6-dev"}
+VERSIONS = {"0.7.8-beta.1", "0.7.7-beta.1", "0.7.6-beta.1", "0.7.6-dev"}
 PENDING = "'queued','running','paused','waiting_provider','deferred','cancelling'"
 
 def require(condition, message):
@@ -31,7 +31,9 @@ def snapshot(c):
         c.execute("SELECT COUNT(*) FROM organization_plans WHERE state IN ('applying','undoing','rollback_apply','rollback_undo')").fetchone()[0],
         c.execute("SELECT COUNT(*) FROM tag_undo_temps").fetchone()[0],
     )
-    paused = read_setting(c, "automation", {}).get("paused", True) is True
+    # The second automation exists since 0.7.8; an absent setting means it never ran.
+    paused = all(read_setting(c, key, {}).get("paused", True) is True
+                 for key in ("automation", "organizer_automation"))
     return jobs, counts, paused
 
 def cancel_pending(db):
@@ -42,6 +44,10 @@ def cancel_pending(db):
         settings = read_setting(c, "automation", {})
         settings["paused"] = True
         write_setting(c, "automation", settings)
+        organizer = read_setting(c, "organizer_automation", {})
+        if organizer:
+            organizer["paused"] = True
+            write_setting(c, "organizer_automation", organizer)
         for jid in jobs:
             request_cancel(db, c, jid)
         return set(jobs)

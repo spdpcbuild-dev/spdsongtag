@@ -1,4 +1,5 @@
 """Scheduled renaming of recognized albums: generated silence in a temporary library only."""
+import importlib.util
 import pathlib
 import unittest
 from dataclasses import replace
@@ -221,6 +222,35 @@ class OrganizerAutomationTest(unittest.TestCase):
             kinds = {(r["category"], r["kind"]) for r in self.db.all("SELECT category,kind FROM notifications")}
             self.assertIn(("organizer", "organize"), kinds)
             self.assertNotIn(("other", "other"), kinds)
+
+    def test_upgrade_helper_pauses_both_automations_and_cancels_the_cycle(self):
+        path = pathlib.Path(__file__).parents[1] / "docs/drain-existing-beta.py"
+        spec = importlib.util.spec_from_file_location("drain_existing_beta", path)
+        drain = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(drain)
+        with self.db.connect() as c:
+            write_setting(c, "password_hash", "fixture")
+            c.execute("DELETE FROM settings WHERE key=?", (KEY,))
+        drain.cancel_pending(self.db)
+        with self.db.connect() as c:  # 0.7.7 databases have no second automation: nothing is invented
+            self.assertIsNone(c.execute("SELECT 1 FROM settings WHERE key=?", (KEY,)).fetchone())
+            self.assertTrue(drain.snapshot(c)[2])
+        self.album()
+        self.save(enabled=True)
+        self.auto.control("play")
+        with self.db.connect() as c:
+            self.assertFalse(drain.snapshot(c)[2])
+        self.auto.control("run")
+        targets = drain.cancel_pending(self.db)
+        self.assertEqual(len(targets), 1)
+        with self.db.connect() as c:
+            jobs, _, paused = drain.snapshot(c)
+            self.assertTrue(paused)
+            self.assertLessEqual(set(jobs.values()), {"cancelling"})
+        self.drain()
+        with self.db.connect() as c:
+            jobs, counts, _ = drain.snapshot(c)
+        self.assertEqual((jobs, any(counts)), ({}, False))
 
 
 if __name__ == "__main__":

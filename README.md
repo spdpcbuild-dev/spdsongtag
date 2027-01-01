@@ -6,17 +6,17 @@
 
 Self-hosted Music Library Tagger & Organizer.
 
-**0.7.7-beta.1 — public beta, not a stable release.** Real metadata-only scanning, MusicBrainz album matching, artwork, preview, write and undo, manual library organization and controlled automation. Always review changes and test on copies before changing your library.
+**0.7.8-beta.1 — public beta, not a stable release.** Real metadata-only scanning, MusicBrainz album matching, artwork, preview, write and undo, manual library organization and controlled automation. Always review changes and test on copies before changing your library.
 
 [Project page](https://spdpcbuild-dev.github.io/spdsongtag/) · [Releases](https://github.com/spdpcbuild-dev/spdsongtag/releases) · [Container package](https://github.com/users/spdpcbuild-dev/packages/container/package/spdsongtag-beta) · [Plan](docs/PLAN.md) · [Status](docs/STATUS.md) · [Release readiness](docs/PUBLICATION_CHECKLIST.md) · [Security](SECURITY.md)
 
-![SPDsongtag dashboard (English, synthetic library; actual 0.7.7-beta.1 capture)](docs/website/assets/dashboard-en-dark.webp)
+![SPDsongtag dashboard (English, synthetic library; actual 0.7.8-beta.1 capture)](docs/website/assets/dashboard-en-dark.webp)
 
 [GPL-3.0-or-later license](LICENSE) · [Third-party notices](NOTICE.md) · [☕ Buy me a coffee](https://buymeacoffee.com/spdpc) · [Designed by SPD PC](https://spdpc.pl/) · [SPD web](https://www.spdweb.pl/)
 
 ## Installation / Docker Compose
 
-Only use a separate test directory containing **copies** or synthetic audio. Do not mount the production library for write testing. The public beta package supports anonymous pulls on AMD64 and ARM64. [Audited prerelease and SBOM](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.7-beta.1). The Compose image is `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.7-beta.1` and defaults to loopback, read-only music and disabled writes.
+Only use a separate test directory containing **copies** or synthetic audio. Do not mount the production library for write testing. The public beta package supports anonymous pulls on AMD64 and ARM64. [Audited prerelease and SBOM](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.8-beta.1). The Compose image is `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.8-beta.1` and defaults to loopback, read-only music and disabled writes.
 
 ```bash
 git clone -b beta https://github.com/spdpcbuild-dev/spdsongtag.git
@@ -43,7 +43,7 @@ MusicBrainz lookup uses the public service (non-commercial use, request limiter,
 
 - In Automation, optionally set **Start time** in the container's `TZ` (UTC if unset). The first scheduled run waits until the chosen local time; whole-day intervals retain that clock time across daylight saving changes. Other intervals repeat in elapsed hours. Leave blank for the original interval behavior. Run now keeps a future scheduled slot; overdue cycles run once when the worker is available, not in a burst.
 - Scheduled matching honors the chosen scope and confidence policy. A bad individual file does not prevent other complete albums from being matched. Incomplete albums, unconfirmed editions, a missing mount or a changed source inventory cannot authorize automatic writes. Request limits postpone work until the provider permits retry, including across restart. Use **Run now** to start a cycle manually; an already running cycle is not duplicated. After the safety migration, automation remains paused until you explicitly resume it.
-- The organizer works **manually**; since 0.7.8-beta.1 (development, not yet published) Automation can also organize already recognized albums on a schedule, in its own explicit scope, off by default, with report-only cycles until automatic writes are confirmed. Configure allowed folders and exclusions, choose a naming template, prepare a preview, select eligible rows and confirm. Files in other folders, compilations and ambiguous editions remain protected. The UI distinguishes the configured write flag from the actual mounted filesystem's write capability; it never remounts or writes a test file to determine this.
+- The organizer works **manually**; since 0.7.8-beta.1 Automation can also organize already recognized albums on a schedule, in its own explicit scope, off by default, with report-only cycles until automatic writes are confirmed. Configure allowed folders and exclusions, choose a naming template, prepare a preview, select eligible rows and confirm. Files in other folders, compilations and ambiguous editions remain protected. The UI distinguishes the configured write flag from the actual mounted filesystem's write capability; it never remounts or writes a test file to determine this.
 - **History and reports** includes provider/cover requests, job and automation events, verified tag writes/undo and rename plans/results. Filter by category, status, date, run or job; export CSV/JSON; click each summary tile for that cycle's details. Existing old cache entries are not retroactively reconstructed as events. Technical history retention is separate from rollback snapshots.
 - **Notifications → Notification settings**: notifications are local by default. Configure optional Discord, Telegram or ntfy per channel, with language EN/PL, categories, severity and grouped error threshold. Enable a channel only after providing its credentials and choosing to send there. No historical notification replay when enabling a new channel; aggregated notifications prevent per-file message spam. Each channel has an explicit test button.
   - **Discord:** in the intended server/channel's Integrations, create a webhook, copy its HTTPS URL and paste it into the channel settings. [Discord webhook documentation](https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks).

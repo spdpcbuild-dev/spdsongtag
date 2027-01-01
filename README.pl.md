@@ -6,17 +6,17 @@
 
 Samodzielnie hostowane narzędzie do tagowania i organizacji biblioteki muzycznej.
 
-**0.7.7-beta.1 — publiczna beta, nie wydanie stabilne.** Skan i dopasowanie MusicBrainz, okładki, podgląd, zapis i cofnięcie, ręczna organizacja i kontrolowana automatyzacja. Najpierw testuj na kopiach i weryfikuj każdą zmianę.
+**0.7.8-beta.1 — publiczna beta, nie wydanie stabilne.** Skan i dopasowanie MusicBrainz, okładki, podgląd, zapis i cofnięcie, ręczna organizacja i kontrolowana automatyzacja. Najpierw testuj na kopiach i weryfikuj każdą zmianę.
 
 [Strona projektu](https://spdpcbuild-dev.github.io/spdsongtag/pl/) · [Wydania](https://github.com/spdpcbuild-dev/spdsongtag/releases) · [Pakiet kontenerowy](https://github.com/users/spdpcbuild-dev/packages/container/package/spdsongtag-beta) · [Plan](docs/PLAN.md) · [Status](docs/STATUS.md) · [Gotowość wydania](docs/PUBLICATION_CHECKLIST.md) · [Bezpieczeństwo](SECURITY.md)
 
-![Dashboard SPDsongtag (angielski, biblioteka syntetyczna; rzeczywisty zrzut 0.7.7-beta.1)](docs/website/assets/dashboard-en-dark.webp)
+![Dashboard SPDsongtag (angielski, biblioteka syntetyczna; rzeczywisty zrzut 0.7.8-beta.1)](docs/website/assets/dashboard-en-dark.webp)
 
 [Licencja GPL-3.0-or-later](LICENSE) · [Noty zależności](NOTICE.md) · [☕ Buy me a coffee](https://buymeacoffee.com/spdpc) · [Designed by SPD PC](https://spdpc.pl/) · [SPD web](https://www.spdweb.pl/)
 
 ## Instalacja Docker Compose
 
-Obraz bety: `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.7-beta.1`. Pakiet publiczny, anonimowy pull zweryfikowany dla AMD64 i ARM64. [Wydanie i audyt SBOM](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.7-beta.1). Domyślna konfiguracja: dostęp lokalny, muzyka tylko do odczytu, zapis wyłączony.
+Obraz bety: `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.8-beta.1`. Pakiet publiczny, anonimowy pull zweryfikowany dla AMD64 i ARM64. [Wydanie i audyt SBOM](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.8-beta.1). Domyślna konfiguracja: dostęp lokalny, muzyka tylko do odczytu, zapis wyłączony.
 
 ```bash
 git clone -b beta https://github.com/spdpcbuild-dev/spdsongtag.git
@@ -40,7 +40,7 @@ W Ustawieniach włączaj i ustawiaj kolejność źródeł: osadzone obrazy, loka
 
 - W Automatyzacji opcjonalnie ustaw **Godzinę rozpoczęcia** w strefie `TZ` kontenera (domyślnie UTC). Pierwszy cykl czeka na wybraną godzinę; interwały całodobowe zachowują ją przy zmianie czasu. Pozostałe interwały liczą upływ godzin. Puste pole zachowuje dotychczasowe działanie. Uruchom teraz nie przesuwa przyszłego cyklu; zaległy cykl startuje raz po zwolnieniu kolejki.
 - Cykliczne dopasowanie respektuje zakres oraz poziom pewności. Jeden wadliwy plik nie blokuje dopasowania pozostałych kompletnych albumów. Niekompletny album, niepotwierdzone wydanie, niedostępny mount lub zmieniona inwentaryzacja nie upoważniają do automatycznego zapisu. Limity API odraczają zadanie do możliwego wznowienia, także po restarcie. **Uruchom teraz** wyzwala ręcznie cykl, bez dublowania aktywnej pracy. Po migracji zabezpieczeń automatyzacja jest wstrzymana do jawnego wznowienia.
-- **Organizator działa ręcznie**, a od 0.7.8-beta.1 (wersja rozwojowa, jeszcze niepublikowana) Automatyzacja może też cyklicznie porządkować już rozpoznane albumy: we własnym jawnym zakresie, domyślnie wyłączona, tylko z raportem do czasu potwierdzenia automatycznego zapisu. Ustaw dozwolone foldery i wykluczenia, szablon nazewnictwa, przygotuj podgląd, zaznacz dostępne operacje i potwierdź. Poza zakresem, składanki i niejednoznaczne wydania są chronione. GUI rozróżnia konfiguracyjną zgodę na zapis i faktyczne uprawnienia zamontowanego systemu plików; nie przemontowuje ani nie zapisuje pliku testowego.
+- **Organizator działa ręcznie**, a od 0.7.8-beta.1 Automatyzacja może też cyklicznie porządkować już rozpoznane albumy: we własnym jawnym zakresie, domyślnie wyłączona, tylko z raportem do czasu potwierdzenia automatycznego zapisu. Ustaw dozwolone foldery i wykluczenia, szablon nazewnictwa, przygotuj podgląd, zaznacz dostępne operacje i potwierdź. Poza zakresem, składanki i niejednoznaczne wydania są chronione. GUI rozróżnia konfiguracyjną zgodę na zapis i faktyczne uprawnienia zamontowanego systemu plików; nie przemontowuje ani nie zapisuje pliku testowego.
 - **Historia i raporty** obejmuje zapytania do dostawców/okładek, zdarzenia zadań i automatyzacji, zweryfikowane zapisy/cofnięcia tagów, plany/wyniki zmiany nazw. Filtruj kategorię, stan, datę, cykl i zadanie; eksport CSV/JSON, kliknij kafel podsumowania po szczegóły tego cyklu. Stare wpisy cache nie są odtwarzane jako fikcyjne zdarzenia. Retencja techniczna nie usuwa danych potrzebnych do cofania.
 - **Powiadomienia → Ustawienia powiadomień**: domyślnie lokalne. Opcjonalne kanały Discord, Telegram i ntfy, każdy z językiem EN/PL, kategoriami, ważnością i progiem grupowanych błędów. Włącz kanał dopiero po podaniu danych i świadomym wyborze odbiorcy. Bez wywoływania starych powiadomień po włączeniu kanału; grupowanie zapobiega lawinie wiadomości o każdym pliku. Każdy kanał ma osobny test.
   - **Discord:** w integracjach odpowiedniego serwera/kanału utwórz webhook, skopiuj adres HTTPS i wklej go w ustawieniach kanału. [Instrukcja Discord](https://support.discord.com/hc/pl/articles/228383668-Wprowadzenie-do-Webhook%C3%B3w).

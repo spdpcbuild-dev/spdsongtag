@@ -1,6 +1,6 @@
 # SPDsongtag — Changelog / Historia zmian
 
-## 0.7.8-beta.1 — development candidate / kandydat na dev
+## 0.7.8-beta.1 — public beta / publiczna beta
 
 ### English
 - Automation has a second tab, Folder and file names: scheduled organizing of already recognized albums, with the same controls as recognition (schedule, start time, pause, Run now, threshold, scope, exclusions and a cycle report).
