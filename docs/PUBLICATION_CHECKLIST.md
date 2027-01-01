@@ -35,3 +35,21 @@
 - [ ] Niezależny odbiór właściciela na kopiach i dostępność MusicBrainz (HTTP 503 w CI); przed stable.
 
 [Release / Wydanie](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.7-beta.1) · [CI](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52912715642) · [Audit / Audyt](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52912752538) · [Pages](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52914123052)
+
+## English — 0.7.8-beta.1, published 2027-01-01
+- [x] 174 tests and real browser regression; exact source AMD64/ARM64 build + Compose smoke.
+- [x] Audit/SBOM, privacy and anonymous registry pulls; zero Critical, remaining matches in STATUS.
+- [x] New approved prerelease, source tag and image index; previous release/index unchanged, no latest.
+- [x] Pages check and publish jobs passed on the release commit.
+- [ ] Independent fetch of the live site and its 28 capture hashes.
+- [ ] Owner acceptance on copies and live MusicBrainz availability (HTTP 503 during CI); required before stable.
+
+## Polski — 0.7.8-beta.1, publikacja 1.01.2027
+- [x] 174 testy i rzeczywista przeglądarka, build AMD64/ARM64 i smoke Compose dokładnej rewizji.
+- [x] Audyt/SBOM, prywatność, anonimowe pobrania rejestru; zero Critical, pozostałe dopasowania w STATUS.
+- [x] Nowy zatwierdzony prerelease, tag kodu i indeks obrazu; poprzednie zachowane, bez latest.
+- [x] Testy i publikacja Pages PASS na rewizji wydania.
+- [ ] Niezależny odczyt strony live i hashy jej 28 zrzutów.
+- [ ] Odbiór właściciela na kopiach i dostępność MusicBrainz (HTTP 503 w CI); przed stable.
+
+[Release / Wydanie](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.8-beta.1) · [CI](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53114207100) · [Audit / Audyt](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53114265913) · [Pages](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53115476891)

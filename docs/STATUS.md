@@ -46,7 +46,7 @@ Ulepszenie strony (30.12.2026): treść EN/PL z Markdown, opis bieżącego wydan
 - Wykonano i sprawdzono 28 rzeczywistych syntetycznych zrzutów EN/PL × jasny/ciemny; test lokalny strony PASS. [Publikacja beta Pages](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52862960616) i [test dev](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52862963644) PASS (w tym rzeczywista przeglądarka, cztery warianty). Strona live EN/PL sprawdzona 31.12.2026: nowy opis wydania widoczny, wszystkie 28 zrzutów HTTP 200 i SHA-256 zgodny z manifestem dokładnej rewizji.
 - Istniejąca instalacja: [zabezpieczona instrukcja aktualizacji](DEPLOYMENT-REFRESH-0.7.6-beta.1.md). Właściciel potwierdził 31.12.2026 widoczność nowego ustawienia po aktualizacji; niezależnie nie zweryfikowano digestu działającego kontenera.
 
-## 0.7.7-beta.1 — current public prerelease / bieżące wydanie beta
+## 0.7.7-beta.1 — previous public prerelease / poprzednie wydanie beta
 
 ### English
 
@@ -112,11 +112,16 @@ Opublikowano 31.12.2026 po jawnej zgodzie właściciela, na domyślnej gałęzi 
 - [Audyt obrazu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52951656740): obie architektury, prywatność/SBOM, bramka zero Critical, konfiguracja/warstwy i anonimowe pobrania PASS po ponowieniu testu health Compose ARM64. Uzupełniono opis istniejącego prerelease i załącznik audytu. Bez awansu stable.
 - [Strona produktu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52953720783): rzeczywisty Chrome EN/PL × jasny/ciemny, 28 zrzutów lokalizowanych i publikacja Pages PASS. [Chronione wdrożenie](DEPLOYMENT-0.7.7-beta.1.md); środowisko właściciela niepotwierdzone.
 
-## 0.7.8-beta.1 — DEV candidate / kandydat na DEV
+## 0.7.8-beta.1 — current public prerelease / bieżące wydanie beta
 
 ### English
 
-1 January 2027: the owner approved publication as a new beta once GitHub tests pass. Until the release gates pass, the current public version remains 0.7.7-beta.1. This revision sets the release defaults (Compose and README image references) and extends the upgrade helper to pause both automations.
+Published 1 January 2027 after explicit owner approval, on the default beta branch. Exact source and tag `141cfd1a24c5ce71684a12113a0833d46e4b7596`. [Prerelease](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.8-beta.1); image `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.8-beta.1`, multiarchitecture index `sha256:97aa0372b73a22c72cb1868cc67172c6783bf253c8303bce6a20ce9667f1a533`. The 0.7.7-beta.1 release and index `sha256:811d41b52c3e6b9227c1009426449aa3af8dc5ab6e3e68b657b0772f85f31b6d` are unchanged for rollback. No promotion of main, stable or latest.
+
+- [Exact source verification](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53114207100): 174 deterministic tests, real-browser scripts and AMD64/ARM64 container smokes passed. The separate live-catalog job failed with MusicBrainz HTTP 503; live availability is not certified.
+- [Image audit and publication](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53114265913): both architectures, privacy, SBOM, registry configuration/rootfs and anonymous pulls verified. Zero Critical; Grype matches per architecture: 51 High, 108 Medium, 21 Low, 2 Negligible. Not vulnerability-free.
+- [Beta Pages](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53115476891) check and publish jobs passed on the release commit. The live pages and their capture hashes were not fetched independently (the working environment cannot reach the site).
+- [Upgrade guide](DEPLOYMENT-0.7.8-beta.1.md). The guarded command was not run on a real installation; owner runtime not verified.
 
 - Scheduled organizing of recognized albums in the second Automation tab; see [PLAN](PLAN.md). The upgrade guard now requires both automations to be paused. `docs/drain-existing-beta.py` now pauses both automations and cancels a pending cycle before an upgrade.
 - Local evidence, synthetic audio only: 174 deterministic tests and all eight real-browser scripts passed, including the new `tests/ui_organizer_automation.py` (report-only cycle, confirmed rename of actual files, settings after reload, 390 px, Undo not redone).
@@ -124,7 +129,12 @@ Opublikowano 31.12.2026 po jawnej zgodzie właściciela, na domyślnej gałęzi 
 
 ### Polski
 
-1.01.2027: właściciel zatwierdził publikację jako nową betę po zaliczeniu testów na GitHubie. Do zaliczenia bramek wydania publiczna wersja to nadal 0.7.7-beta.1. Ta rewizja ustawia domyślne wartości wydania (odwołania do obrazu w Compose i README) i rozszerza skrypt aktualizacji o wstrzymanie obu automatyzacji.
+Opublikowano 1.01.2027 po jawnej zgodzie właściciela, na domyślnej gałęzi beta. Dokładny kod i tag `141cfd1a24c5ce71684a12113a0833d46e4b7596`. [Wydanie](https://github.com/spdpcbuild-dev/spdsongtag/releases/tag/v0.7.8-beta.1); obraz `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.8-beta.1`, indeks wieloarchitekturowy `sha256:97aa0372b73a22c72cb1868cc67172c6783bf253c8303bce6a20ce9667f1a533`. Wydanie 0.7.7-beta.1 i indeks `sha256:811d41b52c3e6b9227c1009426449aa3af8dc5ab6e3e68b657b0772f85f31b6d` bez zmian, do wycofania. Bez awansu main, stable i latest.
+
+- [Weryfikacja dokładnej rewizji](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53114207100): 174 testy deterministyczne, skrypty rzeczywistej przeglądarki i smoke kontenerów AMD64/ARM64 PASS. Osobny live-catalog FAIL z powodu HTTP 503 z MusicBrainz; dostępność live niepotwierdzona.
+- [Audyt i publikacja obrazu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53114265913): obie architektury, prywatność, SBOM, konfiguracja/warstwy rejestru i anonimowe pobrania zweryfikowane. Zero Critical; dopasowania Grype na architekturę: 51 High, 108 Medium, 21 Low, 2 Negligible. Nie deklarujemy braku podatności.
+- [Strona beta Pages](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53115476891): testy i publikacja PASS na rewizji wydania. Stron live i hashy ich zrzutów nie sprawdzono niezależnie (środowisko pracy nie ma dostępu do strony).
+- [Instrukcja aktualizacji](DEPLOYMENT-0.7.8-beta.1.md). Bloku chronionego nie uruchomiono na rzeczywistej instalacji; środowisko właściciela niepotwierdzone.
 
 - Cykliczne porządkowanie rozpoznanych albumów w drugiej zakładce Automatyzacji; zob. [PLAN](PLAN.md). Zabezpieczenie aktualizacji wymaga teraz wstrzymania obu automatyzacji. `docs/drain-existing-beta.py` wstrzymuje teraz obie automatyzacje i przed aktualizacją anuluje oczekujący cykl.
 - Dowody lokalne, wyłącznie syntetyczne audio: 174 testy deterministyczne i wszystkie osiem skryptów rzeczywistej przeglądarki PASS, w tym nowy `tests/ui_organizer_automation.py` (cykl tylko z raportem, potwierdzona zmiana nazw rzeczywistych plików, ustawienia po odświeżeniu, 390 px, brak ponowienia po cofnięciu).
