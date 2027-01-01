@@ -139,3 +139,25 @@ Opublikowano 1.01.2027 po jawnej zgodzie właściciela, na domyślnej gałęzi b
 - Cykliczne porządkowanie rozpoznanych albumów w drugiej zakładce Automatyzacji; zob. [PLAN](PLAN.md). Zabezpieczenie aktualizacji wymaga teraz wstrzymania obu automatyzacji. `docs/drain-existing-beta.py` wstrzymuje teraz obie automatyzacje i przed aktualizacją anuluje oczekujący cykl.
 - Dowody lokalne, wyłącznie syntetyczne audio: 174 testy deterministyczne i wszystkie osiem skryptów rzeczywistej przeglądarki PASS, w tym nowy `tests/ui_organizer_automation.py` (cykl tylko z raportem, potwierdzona zmiana nazw rzeczywistych plików, ustawienia po odświeżeniu, 390 px, brak ponowienia po cofnięciu).
 - Nie sprawdzono: prawdziwej biblioteki, obrazów Docker lokalnie, MusicBrainz na żywo. Odbiór właściciela na kopiach jeszcze przed nami.
+
+## 0.7.8-beta.1 interface refresh / Odświeżenie interfejsu
+
+### English
+
+1 January 2027: at the owner's request the published image was rebuilt without a version change.
+
+- Spacing in both Automation tabs and between the Tags and Artwork tiles, neutral example names, a note that a paused automation runs its next cycle only after resuming, and Library organizer in the Library menu section.
+- Exact source `3aba038907083d8aa19e122c7ed90ae70b01fc26`; image `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.8-beta.1`, index `sha256:cf021232d9687812ca66c1bd3252747de5611dd8badf7445226d2b16114488a4`. Previous 0.7.8-beta.1 index `sha256:97aa0372b73a22c72cb1868cc67172c6783bf253c8303bce6a20ce9667f1a533` and the original tag are unchanged.
+- [Verification](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53117275944): 174 deterministic tests, real-browser scripts and AMD64/ARM64 container smokes passed. The first ARM64 container did not become healthy in time; the same revision passed on retry. Live MusicBrainz failed separately.
+- [Image audit](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53117281115), second attempt after that CI failure: both architectures, privacy, SBOM, registry content and anonymous pulls passed; zero Critical, 51 High, 108 Medium, 21 Low, 2 Negligible matches per architecture.
+- [Beta Pages](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53119707328) check and publication passed. Live pages not fetched independently; owner runtime not verified. [Upgrade guide](DEPLOYMENT-0.7.8-beta.1.md).
+
+### Polski
+
+1.01.2027: na prośbę właściciela opublikowany obraz przebudowano bez zmiany wersji.
+
+- Odstępy w obu zakładkach Automatyzacji i między kafelkami Tagi i Okładka, neutralne przykładowe nazwy, informacja, że wstrzymany automat ruszy dopiero po wznowieniu, oraz Organizacja biblioteki w sekcji Biblioteka w menu.
+- Dokładny kod `3aba038907083d8aa19e122c7ed90ae70b01fc26`; obraz `ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.8-beta.1`, indeks `sha256:cf021232d9687812ca66c1bd3252747de5611dd8badf7445226d2b16114488a4`. Poprzedni indeks 0.7.8-beta.1 `sha256:97aa0372b73a22c72cb1868cc67172c6783bf253c8303bce6a20ce9667f1a533` i pierwotny tag bez zmian.
+- [Weryfikacja](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53117275944): 174 testy deterministyczne, skrypty rzeczywistej przeglądarki i smoke kontenerów AMD64/ARM64 PASS. Pierwszy kontener ARM64 nie uzyskał na czas stanu healthy; ta sama rewizja przeszła po ponowieniu. Rzeczywisty MusicBrainz osobny FAIL.
+- [Audyt obrazu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53117281115), druga próba po tym błędzie CI: obie architektury, prywatność, SBOM, zawartość rejestru i anonimowe pobrania PASS; zero Critical, 51 High, 108 Medium, 21 Low, 2 Negligible na architekturę.
+- [Strona beta Pages](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53119707328): testy i publikacja PASS. Stron live nie sprawdzono niezależnie; środowisko właściciela niepotwierdzone. [Instrukcja aktualizacji](DEPLOYMENT-0.7.8-beta.1.md).
