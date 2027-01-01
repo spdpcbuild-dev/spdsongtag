@@ -17,6 +17,7 @@ from .events import record_event,event_context
 from .operations import Operations
 from .automation import Automation
 from .organizer import Organizer
+from .organizer_automation import KEY as ORGANIZER_KEY,KIND as AUTO_ORGANIZE,OrganizerAutomation
 
 log=logging.getLogger(__name__)
 TERMINAL={"completed","completed_with_errors","completed_with_skips","cancelled","failed"}
@@ -133,6 +134,7 @@ class Worker:
         self.operations=Operations(db,cfg,providers)
         self.organizer=Organizer(db,cfg)
         self.automation=Automation(db,cfg,self)
+        self.organizer_automation=OrganizerAutomation(db,cfg,self)
         self.stop_event=threading.Event()
         self.wake=threading.Event()
         self.thread=None
@@ -186,10 +188,11 @@ class Worker:
                 try:
                     with self.db.connect(immediate=True) as c:
                         from .automation import read_setting,write_setting
-                        raw=read_setting(c,"automation",{})
-                        if raw:
-                            raw["paused"]=True
-                            write_setting(c,"automation",raw)
+                        for key in ("automation",ORGANIZER_KEY):
+                            raw=read_setting(c,key,{})
+                            if raw:
+                                raw["paused"]=True
+                                write_setting(c,key,raw)
                         record_event(self.db,c=c,category="job",action="worker",state="failed",detail=self.fault)
                 except Exception:
                     # DB may still be unavailable. Never print raw exceptions,
@@ -201,10 +204,12 @@ class Worker:
         self.heartbeat=now()
         with self.db.connect(immediate=True) as c:
             paused=self.automation.tick(c)
+            organizer_paused=self.organizer_automation.tick(c)
             # A provider cooldown is persisted in the job itself so a restart or
             # pause/resume cannot bypass Retry-After or turn pending items into failures.
             row=c.execute("SELECT * FROM jobs WHERE state='queued' AND worker_active=0"+
                           (" AND json_extract(params,'$.automation_run') IS NULL" if paused else "")+
+                          (" AND kind!='"+AUTO_ORGANIZE+"'" if organizer_paused else "")+
                           " AND COALESCE(json_extract(params,'$._retry_at'),0)<=?"
                           " ORDER BY id LIMIT 1",(now(),)).fetchone()
             if not row:return False
@@ -249,7 +254,7 @@ class Worker:
         if self.stop_event.is_set():
             with self.db.connect() as c:c.execute("UPDATE jobs SET state='queued' WHERE id=? AND state='running'",(jid,))
             return False
-        return self.automation.boundary(jid)
+        return self.automation.boundary(jid) and self.organizer_automation.boundary(jid)
 
     def discover_job(self,job):
         jid=job["id"];params=loads(job["params"],{})
@@ -307,7 +312,7 @@ class Worker:
                 c.execute("UPDATE job_items SET state='running',error=NULL,result=NULL WHERE id=?",(item["id"],))
                 c.execute("UPDATE jobs SET current=? WHERE id=?",(item["target"],jid))
             context_token=event_context.set({"job_id":jid,"run_id":params.get("automation_run"),
-                    "album_id":int(item["target"]) if job["kind"] in ("match","auto_cover") and item["target"].isdigit() else None})
+                    "album_id":int(item["target"]) if job["kind"] in ("match","auto_cover",AUTO_ORGANIZE) and item["target"].isdigit() else None})
             result=None
             try:
                 automatic=bool(params.get("automation_run"))
@@ -324,6 +329,7 @@ class Worker:
                     with self.mutation_lock:self.operations.undo(jid,item["target"],params)
                 elif job["kind"]=="organize":
                     with self.mutation_lock:self.organizer.apply(item["target"],params)
+                elif job["kind"]==AUTO_ORGANIZE:self.organizer_automation.process(jid,int(item["target"]),params)
                 elif job["kind"]=="organize_undo":
                     with self.mutation_lock:self.organizer.undo(item["target"],params)
                 else:raise ValueError("unknown_job")

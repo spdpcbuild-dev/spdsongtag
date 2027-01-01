@@ -296,11 +296,13 @@ class Automation:
         if settings["enabled"] and settings.get("start_time") and runtime["next_run"] is None:
             runtime["next_run"] = next_scheduled(settings, now())
             write_setting(c, "automation", runtime)
+        # A frozen rename cycle does not run, so it must not hold back recognition forever.
+        frozen = " AND NOT (state='queued' AND kind='auto_organize')" if read_setting(c, "organizer_automation", {}).get("paused", True) else ""
         # Never interleave new automatic runs with existing queued/running work. Paused manual
         # tasks do not mutate files, but a paused automated run still prevents overlap.
         if (not runtime["paused"] and settings["enabled"] and settings["scopes"] and
                 (runtime["next_run"] is None or runtime["next_run"] <= now()) and
-                not c.execute("SELECT 1 FROM jobs WHERE state IN ('queued','running','cancelling') OR worker_active=1 LIMIT 1").fetchone() and
+                not c.execute("SELECT 1 FROM jobs WHERE (state IN ('queued','running','cancelling') OR worker_active=1)" + frozen + " LIMIT 1").fetchone() and
                 not c.execute(f"SELECT 1 FROM jobs WHERE {AUTO_SQL} IS NOT NULL AND state='paused' LIMIT 1").fetchone()):
             self.enqueue(c, runtime)
             write_setting(c, "automation", runtime)

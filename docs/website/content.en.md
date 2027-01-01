@@ -46,9 +46,9 @@ Read embedded and local artwork first. Compare proposed metadata and preserve ex
 
 Schedule scans and matching; opt in to writes only for your chosen scope and confidence policy.
 
-### Manual organization
+### Folder and file organization
 
-Choose folders and naming templates, preview paths, confirm renames separately, and undo when safe.
+Choose folders and naming templates, preview paths and confirm renames, or schedule them for recognized albums; undo when safe.
 
 ### History and reports
 

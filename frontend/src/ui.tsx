@@ -147,6 +147,8 @@ const errorLabels:Record<string,[string,string]>={
  stale_plan:['Podgląd nieaktualny — przygotuj go ponownie','Preview is stale — prepare it again'],
  name_collision:['Konflikt nazwy — inny plik już istnieje','Name collision — another file exists'],
  organization_conflict:['Konflikt porządkowania','Organization conflict'],
+ rename_undo_protected:['Nazwy cofnięto ręcznie, automat ich nie zmienia','Names were undone manually; automation leaves them'],
+ below_threshold:['Pewność rozpoznania poniżej ustawionego progu','Recognition score is below the set threshold'],
  organization_disabled:['Porządkowanie nazw wyłączone','Name organization disabled'],
  missing_name_metadata:['Brak danych do utworzenia nazwy','Missing metadata for the name'],
  invalid_track_number:['Nieprawidłowy numer utworu','Invalid track number'],
@@ -173,7 +175,7 @@ export function eventCategory(category:string,lang:string){
  return categories[category]?.[lang==='pl'?0:1]||category||'—';
 }
 export function eventAction(action:string,lang:string){
- const labels:Record<string,[string,string]>={request:['Zapytanie','Request'],search:['Wyszukiwanie','Search'],lookup:['Wyszukiwanie','Lookup'],fetch:['Pobranie','Fetch'],download:['Pobranie','Download'],cache:['Pamięć podręczna','Cache'],select:['Wybór','Selection'],apply:['Zapis','Apply'],write:['Zapis','Write'],undo:['Cofnięcie','Undo'],recovery:['Odzyskiwanie','Recovery'],preview:['Podgląd','Preview'],rename:['Zmiana nazw','Rename'],organize:['Zmiana nazw','Rename'],organize_undo:['Cofnięcie zmiany nazw','Undo rename'],auto_cover:['Wyszukiwanie okładek','Artwork lookup'],scan:['Skanowanie','Scan'],match:['Dopasowanie','Match'],start:['Rozpoczęcie','Start'],started:['Rozpoczęcie','Started'],finish:['Zakończenie','Finish'],completed:['Zakończenie','Completed'],run:['Cykl','Run'],result:['Wynik','Result'],error:['Błąd','Error'],deferred:['Odroczenie','Deferred']};
+ const labels:Record<string,[string,string]>={request:['Zapytanie','Request'],search:['Wyszukiwanie','Search'],lookup:['Wyszukiwanie','Lookup'],fetch:['Pobranie','Fetch'],download:['Pobranie','Download'],cache:['Pamięć podręczna','Cache'],select:['Wybór','Selection'],apply:['Zapis','Apply'],write:['Zapis','Write'],undo:['Cofnięcie','Undo'],recovery:['Odzyskiwanie','Recovery'],preview:['Podgląd','Preview'],rename:['Zmiana nazw','Rename'],organize:['Zmiana nazw','Rename'],auto_organize:['Automatyczne porządkowanie','Automatic organizing'],organize_undo:['Cofnięcie zmiany nazw','Undo rename'],auto_cover:['Wyszukiwanie okładek','Artwork lookup'],scan:['Skanowanie','Scan'],match:['Dopasowanie','Match'],start:['Rozpoczęcie','Start'],started:['Rozpoczęcie','Started'],finish:['Zakończenie','Finish'],completed:['Zakończenie','Completed'],run:['Cykl','Run'],result:['Wynik','Result'],error:['Błąd','Error'],deferred:['Odroczenie','Deferred']};
  return labels[action]?.[lang==='pl'?0:1]||action||'—';
 }
 export function eventState(state:string,lang:string){

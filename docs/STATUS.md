@@ -111,3 +111,21 @@ Opublikowano 31.12.2026 po jawnej zgodzie właściciela, na domyślnej gałęzi 
 - [CI](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52951620480): testy deterministyczne, rzeczywisty zapis bez okna i weryfikacja desktop/mobile; AMD64/ARM64 PASS. MusicBrainz live osobny FAIL.
 - [Audyt obrazu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52951656740): obie architektury, prywatność/SBOM, bramka zero Critical, konfiguracja/warstwy i anonimowe pobrania PASS po ponowieniu testu health Compose ARM64. Uzupełniono opis istniejącego prerelease i załącznik audytu. Bez awansu stable.
 - [Strona produktu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/52953720783): rzeczywisty Chrome EN/PL × jasny/ciemny, 28 zrzutów lokalizowanych i publikacja Pages PASS. [Chronione wdrożenie](DEPLOYMENT-0.7.7-beta.1.md); środowisko właściciela niepotwierdzone.
+
+## 0.7.8-beta.1 — DEV candidate / kandydat na DEV
+
+### English
+
+1 January 2027, `dev` only; not published, no image, tag or Pages change. Current public version remains 0.7.7-beta.1. Compose and README image references stay on the published image until release.
+
+- Scheduled organizing of recognized albums in the second Automation tab; see [PLAN](PLAN.md). The upgrade guard now requires both automations to be paused. The 0.7.7 drain helper pauses only recognition, so the next release needs an updated helper.
+- Local evidence, synthetic audio only: 173 deterministic tests and all eight real-browser scripts passed, including the new `tests/ui_organizer_automation.py` (report-only cycle, confirmed rename of actual files, settings after reload, 390 px, Undo not redone).
+- Not tested: a real library, Docker images locally, live MusicBrainz. Owner acceptance on copies pending.
+
+### Polski
+
+1.01.2027, tylko `dev`; bez publikacji, obrazu, tagu i zmian Pages. Publiczna wersja to nadal 0.7.7-beta.1. Odwołania do obrazu w Compose i README pozostają przy opublikowanym obrazie do czasu wydania.
+
+- Cykliczne porządkowanie rozpoznanych albumów w drugiej zakładce Automatyzacji; zob. [PLAN](PLAN.md). Zabezpieczenie aktualizacji wymaga teraz wstrzymania obu automatyzacji. Skrypt drain dla 0.7.7 wstrzymuje tylko rozpoznawanie, więc następne wydanie potrzebuje jego nowej wersji.
+- Dowody lokalne, wyłącznie syntetyczne audio: 173 testy deterministyczne i wszystkie osiem skryptów rzeczywistej przeglądarki PASS, w tym nowy `tests/ui_organizer_automation.py` (cykl tylko z raportem, potwierdzona zmiana nazw rzeczywistych plików, ustawienia po odświeżeniu, 390 px, brak ponowienia po cofnięciu).
+- Nie sprawdzono: prawdziwej biblioteki, obrazów Docker lokalnie, MusicBrainz na żywo. Odbiór właściciela na kopiach jeszcze przed nami.

@@ -37,7 +37,7 @@ def target_order(kind,target):
     # JobTarget renders album title first, then path; use that same primary label.
     return f"""COALESCE(CASE
       WHEN {kind}='scan' THEN CASE WHEN {target} LIKE '!directory:%' THEN substr({target},12) ELSE {target} END
-      WHEN {kind} IN ('match','auto_cover') THEN (SELECT COALESCE(NULLIF(a.title,''),a.folder) FROM albums a WHERE a.id={target})
+      WHEN {kind} IN ('match','auto_cover','auto_organize') THEN (SELECT COALESCE(NULLIF(a.title,''),a.folder) FROM albums a WHERE a.id={target})
       WHEN {kind}='apply' THEN (SELECT COALESCE(NULLIF(a.title,''),f.path) FROM proposals p JOIN albums a ON a.id=p.album_id JOIN files f ON f.id=p.file_id WHERE p.id={target})
       WHEN {kind}='undo' THEN (SELECT COALESCE(NULLIF(a.title,''),f.path,jr.path) FROM journal jr LEFT JOIN files f ON f.id=jr.file_id LEFT JOIN albums a ON a.group_key=f.group_key WHERE jr.id={target})
       WHEN {kind} IN ('organize','organize_undo') THEN (SELECT COALESCE(NULLIF(a.title,''),a.folder) FROM organization_plans o JOIN albums a ON a.id=o.album_id WHERE o.id={target})
@@ -446,7 +446,7 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
                 if action=="pause" and state in ("queued","running"):new="paused"
                 elif action=="resume" and state=="paused":new="queued"
                 elif action=="retry" and state in ("failed","completed_with_errors","cancelled") and not r["worker_active"]:
-                    if loads(r["params"],{}).get("automation_run"):raise HTTPException(409,"automation_retry_requires_run")
+                    if r["kind"]=="auto_organize" or loads(r["params"],{}).get("automation_run"):raise HTTPException(409,"automation_retry_requires_run")
                     c.execute("UPDATE job_items SET state='queued',error=NULL,result=NULL WHERE job_id=? AND state IN ('failed','cancelled') AND target NOT LIKE '!directory:%'",(job_id,))
                     if r["kind"]=="scan" and c.execute("SELECT 1 FROM job_items WHERE job_id=? AND target LIKE '!directory:%'",(job_id,)).fetchone():
                         c.execute("DELETE FROM job_items WHERE job_id=? AND target LIKE '!directory:%'",(job_id,))
@@ -632,6 +632,8 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
     from .automation_routes import register_automation
     register_organization_routes(app,db,worker,logged,mutate)
     register_automation(app,worker,logged,mutate)
+    from .organizer_automation import register_organizer_automation
+    register_organizer_automation(app,worker,logged,mutate)
     from .notifications import register_notifications
     register_notifications(app,db,logged,mutate,delivery=delivery)
 

@@ -20,11 +20,11 @@ TERMINAL = "('completed','completed_with_errors','completed_with_skips','failed'
 CLOCK = "(julianday('now')-2440587.5)*86400.0"
 RUN = "json_extract(q.params,'$.automation_run')"
 GROUP = f"CASE WHEN {RUN} IS NOT NULL THEN 'run:'||{RUN} ELSE 'job:'||q.id END"
-KIND = f"CASE WHEN {RUN} IS NOT NULL THEN 'automation' WHEN q.kind IN ('scan','match','auto_cover','apply','undo','organize','organize_undo') THEN q.kind ELSE 'other' END"
+KIND = f"CASE WHEN {RUN} IS NOT NULL THEN 'automation' WHEN q.kind='auto_organize' THEN 'organize' WHEN q.kind IN ('scan','match','auto_cover','apply','undo','organize','organize_undo') THEN q.kind ELSE 'other' END"
 CATEGORY = f"""CASE WHEN {RUN} IS NOT NULL THEN 'automation'
  WHEN q.kind='scan' THEN 'scan' WHEN q.kind='match' THEN 'match'
  WHEN q.kind='auto_cover' THEN 'artwork' WHEN q.kind IN ('apply','undo') THEN 'tags'
- WHEN q.kind IN ('organize','organize_undo') THEN 'organizer' ELSE 'other' END"""
+ WHEN q.kind IN ('organize','organize_undo','auto_organize') THEN 'organizer' ELSE 'other' END"""
 JOB = f"CASE WHEN {RUN} IS NULL THEN q.id END"
 # Use only the fixed provider name list; never persist arbitrary event source values.
 SOURCE = """CASE WHEN lower(NEW.source) IN ('musicbrainz','acoustid','caa','fanart','commons')
@@ -135,25 +135,27 @@ def event_notification(category, kind, action, level, condition):
 
 def initialize(c):
     c.executescript(SCHEMA)
-    # The outcome predicate changed; retain existing notifications/read markers
-    # and replace only the obsolete trigger in databases from older releases.
-    c.execute("DROP TRIGGER IF EXISTS notification_job_outcome_v1")
+    # Predicates changed; retain existing notifications/read markers and replace
+    # only the obsolete triggers in databases from older releases.
+    for old in ("job_outcome_v1", "job_outcome_v2", "job_started_v1", "job_failure_v1",
+                "item_insert_failure_v1", "item_update_failure_v1"):
+        c.execute("DROP TRIGGER IF EXISTS notification_" + old)
     # CREATE IF NOT EXISTS in SQLite is safe on restart; these names are versioned
     # to keep initialization deterministic and allow future schema migrations.
     triggers = [
-        f"""CREATE TRIGGER IF NOT EXISTS notification_job_started_v1 AFTER UPDATE OF state ON jobs
+        f"""CREATE TRIGGER IF NOT EXISTS notification_job_started_v2 AFTER UPDATE OF state ON jobs
               WHEN NEW.state='running' AND OLD.state!='running' BEGIN
               {started_sql('q.id=NEW.id')} END;""",
-        f"""CREATE TRIGGER IF NOT EXISTS notification_job_outcome_v2 AFTER UPDATE OF state ON jobs
+        f"""CREATE TRIGGER IF NOT EXISTS notification_job_outcome_v3 AFTER UPDATE OF state ON jobs
               WHEN NEW.state IN {TERMINAL} AND OLD.state!=NEW.state BEGIN
               {outcome_sql('q.id=NEW.id')} END;""",
-        f"""CREATE TRIGGER IF NOT EXISTS notification_job_failure_v1 AFTER UPDATE OF state ON jobs
+        f"""CREATE TRIGGER IF NOT EXISTS notification_job_failure_v2 AFTER UPDATE OF state ON jobs
               WHEN NEW.state='failed' AND OLD.state!='failed' AND NOT EXISTS
                 (SELECT 1 FROM job_items WHERE job_id=NEW.id AND state='failed') BEGIN
               {job_error('q.id=NEW.id')} END;""",
-        f"""CREATE TRIGGER IF NOT EXISTS notification_item_insert_failure_v1 AFTER INSERT ON job_items
+        f"""CREATE TRIGGER IF NOT EXISTS notification_item_insert_failure_v2 AFTER INSERT ON job_items
               WHEN NEW.state='failed' BEGIN {job_error('q.id=NEW.job_id')} END;""",
-        f"""CREATE TRIGGER IF NOT EXISTS notification_item_update_failure_v1 AFTER UPDATE OF state ON job_items
+        f"""CREATE TRIGGER IF NOT EXISTS notification_item_update_failure_v2 AFTER UPDATE OF state ON job_items
               WHEN NEW.state='failed' AND OLD.state!='failed' BEGIN {job_error('q.id=NEW.job_id')} END;""",
         f"""CREATE TRIGGER IF NOT EXISTS notification_auto_review_insert_v1 AFTER INSERT ON automation_results
               WHEN NEW.state='review' BEGIN {automation_review()} END;""",

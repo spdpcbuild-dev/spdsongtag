@@ -337,6 +337,7 @@ class Organizer:
         self.cfg = cfg
         self._sort_lock = threading.Lock()
         self._sort_cache = None
+        self.automatic_settings = None  # set by OrganizerAutomation
         with self.db.connect() as c:
             c.executescript(SCHEMA)
 
@@ -1035,7 +1036,7 @@ class Organizer:
             with directory_fd(self.cfg.root, parent) as fd:
                 require_writable_directory(fd)
 
-    def _execute(self, plan_id, params, undo):
+    def _execute(self, plan_id, params, undo, current=None):
         require_write_root(self.cfg)
         if params.get("confirmed") is not True:
             raise SafetyError("confirmation_required")
@@ -1050,14 +1051,19 @@ class Organizer:
         doc = loads(row["document"])
         if self.db.one("SELECT 1 FROM organization_plans WHERE album_id=? AND id!=? AND state IN ('applying','undoing','rollback_apply','rollback_undo','conflict')", (row["album_id"], plan_id)):
             raise SafetyError("organization_conflict")
-        settings = self._settings()
+        paths = (*doc["before_inventory"], *doc["after_inventory"])
+        current = current or self._settings
+        settings = current()
+        if undo and doc.get("automatic") and self.automatic_settings and not all(scope_allows(settings, p) for p in paths):
+            current = self.automatic_settings
+            settings = current()
         # A changed configuration invalidates an unapplied plan. Undo is allowed even if
         # rules later changed, but only when both paths are still inside the current scope.
         try:
             if not valid_exclusions(settings):
                 raise SafetyError("exclusion_outside_scope")
             if (not undo and settings != doc["settings"]) or any(
-                not scope_allows(settings, path) for path in (*doc["before_inventory"], *doc["after_inventory"])
+                not scope_allows(settings, path) for path in paths
             ):
                 raise SafetyError("scope_changed")
             self._verify_index(doc, undo)
@@ -1071,11 +1077,11 @@ class Organizer:
         try:
             steps = self._direction(doc, undo)
             for i, step in enumerate(steps, 1):
-                if self._settings() != settings:
+                if current() != settings:
                     raise SafetyError("scope_changed")
                 self._move(step)
                 self._progress(plan_id, i)
-            if self._settings() != settings:
+            if current() != settings:
                 raise SafetyError("scope_changed")
             self._finish(plan_id, doc, undo)
         except Exception as exc:

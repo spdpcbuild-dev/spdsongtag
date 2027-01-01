@@ -24,7 +24,7 @@ import tempfile
 CONTAINER = "spdsongtag"
 PROJECT = "spdsongtag"
 LEGACY_PROJECT = "src"
-VERSION = "0.7.7-beta.1"
+VERSION = "0.7.8-beta.1"
 REPOSITORY = "ghcr.io/spdpcbuild-dev/spdsongtag-beta"
 MARKER = "# SPDsongtag managed local dev image override"
 LABEL_PREFIX = "com.docker.compose."
@@ -471,9 +471,11 @@ settings = dict(c.execute("SELECT key,value FROM settings"))
 account = [settings.get("password_hash"), settings.get("admin_username")]
 if account[0] and account[1] is None: account[1] = json.dumps("admin")
 a = json.loads(settings.get("automation", "{}"))
-paused = not a or a.get("paused") is True
+o = json.loads(settings.get("organizer_automation", "{}"))
+paused = (not a or a.get("paused") is True) and (not o or o.get("paused") is True)
 owner = " OR worker_active=1" if any(r[1]=="worker_active" for r in c.execute("PRAGMA table_info(jobs)")) else ""
-active = c.execute("SELECT COUNT(*) FROM jobs WHERE state IN ('running','cancelling')" + owner + " OR (state IN ('queued','waiting_provider','deferred') AND (?=0 OR json_extract(params,'$.automation_run') IS NULL))", (int(paused),)).fetchone()[0]
+automatic = "(json_extract(params,'$.automation_run') IS NOT NULL OR json_extract(params,'$.naming') IS NOT NULL)"
+active = c.execute("SELECT COUNT(*) FROM jobs WHERE state IN ('running','cancelling')" + owner + " OR (state IN ('queued','waiting_provider','deferred') AND (?=0 OR NOT " + automatic + "))", (int(paused),)).fetchone()[0]
 # Older versions could publish a terminal state while an item was still running.
 # The same probe must reject that unsafe state before or after this upgrade.
 tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -485,7 +487,7 @@ if "organization_plans" in tables:
     active += c.execute("SELECT COUNT(*) FROM organization_plans WHERE state IN ('applying','undoing','rollback_apply','rollback_undo')").fetchone()[0]
 if "tag_undo_temps" in tables:
     active += c.execute("SELECT COUNT(*) FROM tag_undo_temps").fetchone()[0]
-frozen = c.execute("SELECT COUNT(*) FROM jobs WHERE state IN ('queued','waiting_provider','deferred') AND json_extract(params,'$.automation_run') IS NOT NULL").fetchone()[0] if paused else 0
+frozen = c.execute("SELECT COUNT(*) FROM jobs WHERE state IN ('queued','waiting_provider','deferred') AND " + automatic).fetchone()[0] if paused else 0
 print(json.dumps({"identity": hashlib.sha256(json.dumps(account).encode()).hexdigest(),
                   "configured": account[0] is not None, "active": active,
                   "frozen_automation": frozen, "automation_paused": paused}))
@@ -629,7 +631,7 @@ def probe_image(image_id, user, environment=None, workdir=None):
                "assert p.is_file() and os.access(p,os.R_OK); "
                "assert importlib.util.find_spec('spdsongtag.__main__').origin==str(p); "
                "assert os.access('/app/frontend/dist/index.html',os.R_OK); "
-               "from spdsongtag import __version__; assert __version__=='0.7.7-beta.1'")
+               "from spdsongtag import __version__; assert __version__=='0.7.8-beta.1'")
         try:
             command(*cmd,"--entrypoint","python",image_id,"-c",probe)
         except DeploymentError as exc:
@@ -660,7 +662,7 @@ def deploy(sha, repo, digest=None):
             "Use a clean checkout of the exact verified commit")
     require(json.loads((repo / "frontend/package.json").read_text())["version"] == VERSION and
             re.search(r'__version__\s*=\s*["\']' + re.escape(VERSION) + r'["\']', (repo / "backend/spdsongtag/__init__.py").read_text()),
-            "Approved checkout does not identify SPDsongtag 0.7.7-beta.1")
+            "Approved checkout does not identify SPDsongtag 0.7.8-beta.1")
     initial = inspect(CONTAINER)
     require(initial["State"]["Running"], "SPDsongtag must be running before this upgrade")
     project = (initial["Config"].get("Labels") or {}).get(LABEL_PREFIX + "project", "")

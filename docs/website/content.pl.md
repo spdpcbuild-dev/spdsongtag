@@ -46,9 +46,9 @@ Najpierw odczyt osadzonych i lokalnych okładek. Porównaj propozycje, domyślni
 
 Harmonogram skanów i dopasowania; zapis wymaga jawnego włączenia dla wybranego zakresu i progu.
 
-### Ręczne porządkowanie
+### Porządkowanie folderów i plików
 
-Wybierz foldery i szablony, sprawdź podgląd ścieżek, potwierdź zmianę nazw osobno; cofaj bezpiecznie.
+Wybierz foldery i szablony, sprawdź podgląd i potwierdź zmianę nazw albo włącz harmonogram dla rozpoznanych albumów; cofaj bezpiecznie.
 
 ### Historia i raporty
 

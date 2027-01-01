@@ -91,14 +91,14 @@ const detailReasons:Record<string,[string,string]>={
  tracktotal_conflict:['Liczba ścieżek niezgodna z tagiem na płycie','Track count conflicts with tag on disc'],
  entry_name:['Nazwa pliku','Entry name']
 };
-function planError(row:Row,lang:string){
+export function planError(row:Row,lang:string){
  const key=String(row.error||'');
  if(key==='stale_plan'&&row.state==='applied')return tr(lang,'Dane zapisanej operacji nie odpowiadają aktualnym plikom. Cofanie zablokowane; sprawdź historię zmian i pliki.','Saved operation no longer matches current files. Undo is blocked; review change history and files.');
  const base=organizerError(row.error,lang), detail=row.error_detail;
  const reason=detailReasons[String(detail?.reason)]?.[lang==='pl'?0:1];
  return reason?base+' '+reason+(detail.field?': '+String(detail.field):'.'):base;
 }
-const validExcluded=(path:string,roots:string[])=>!roots.includes(path)&&roots.some(root=>path.startsWith(root+'/'));
+export const validExcluded=(path:string,roots:string[])=>!roots.includes(path)&&roots.some(root=>path.startsWith(root+'/'));
 function OrganizerScopePicker({api,lang,roots,excluded,onRoots,onExcluded,disabled=false}:{api:Api,lang:string,roots:string[],excluded:string[],onRoots:(v:string[])=>void,onExcluded:(v:string[])=>void,disabled?:boolean}){
  const l=(a:string,b:string)=>tr(lang,a,b);
  const [mode,setMode]=useState<'allow'|'exclude'>('allow'),[open,setOpen]=useState(false),[scope,setScope]=useState(''),[page,setPage]=useState(1),[size,setSize]=usePageSize('rename-folders',25),[data,setData]=useState<Row|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -260,7 +260,7 @@ export function OrganizerPanel({api,lang,writeEnabled}:{api:Api,lang:string,writ
    {!effectiveWrite&&writeReason&&writeReason!=='write_available'&&<p className="notice warn">{organizerError(writeReason,lang)}</p>}
    <p className="notice">{l('Zmiana nazw działa wyłącznie w wybranych folderach. W szczególności nie wybieraj katalogu składanek. Pusta lista oznacza brak zmiany nazw, nie całą bibliotekę.','Renaming works only in the selected folders. Exclude compilations. An empty list means no rename operation, not the entire library.')}</p>
    <OrganizerScopePicker api={api} lang={lang} roots={draft.roots||[]} excluded={draft.excluded||[]} onRoots={v=>patch('roots',v)} onExcluded={v=>patch('excluded',v)} disabled={busy}/>
-   <p className="notice small">{l('Porządkowanie nazw działa tylko ręcznie. Automatyzacja tagów i okładek nigdy nie zmienia nazw plików ani katalogów.','Renaming runs only manually. Tag and artwork automation never renames files or folders.')}</p>
+   <p className="notice small">{l('Te katalogi dotyczą ręcznego porządkowania. Automatyczne porządkowanie ma własny zakres w Automatyzacji, ale korzysta z tych samych szablonów nazw.','These folders apply to manual organizing. Automatic organizing has its own scope in Automation but uses the same name templates.')}</p>
    <Toggle label={l('Zmieniaj nazwy katalogów albumów','Rename album folders')} checked={draft.rename_folders} onChange={v=>patch('rename_folders',v)}/>
    <Toggle label={l('Zmieniaj nazwy plików utworów','Rename track files')} checked={draft.rename_files} onChange={v=>patch('rename_files',v)}/>
   </article>

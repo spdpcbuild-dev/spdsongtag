@@ -11,7 +11,7 @@ def describe_target(db, kind, target):
     target = str(target)
     if kind == "scan":
         return {"path": target.removeprefix("!directory:") or ".", "album": None}
-    if kind in ("match", "auto_cover"):
+    if kind in ("match", "auto_cover", "auto_organize"):
         row = db.one("SELECT folder AS path,title AS album FROM albums WHERE id=?", (target,))
     elif kind == "apply":
         row = db.one("""SELECT f.path,a.title AS album FROM proposals p

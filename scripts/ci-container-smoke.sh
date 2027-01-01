@@ -39,7 +39,7 @@ esac
 base=http://127.0.0.1:18087
 http() { curl --fail --silent --show-error -H 'Host: fixture.example.test' "$@"; }
 state() { docker inspect spdsongtag --format '{{range .Mounts}}{{if eq .Destination "/music"}}{{.RW}}{{end}}{{end}}'; }
-http "$base/health" | jq -e '.ok == true and .version == "0.7.7-beta.1"' >/dev/null
+http "$base/health" | jq -e '.ok == true and .version == "0.7.8-beta.1"' >/dev/null
 http "$base/" >/dev/null
 test "$(curl -s -o /dev/null -w '%{http_code}' "$base/health")" = 400
 test "$(state)" = false
@@ -69,7 +69,7 @@ http -b "$tmp/cookies" "$base/api/dashboard" | jq -e '.files == 1 and .write_ena
 # Write permission alone must not authorize an operation.
 test "$(curl -s -o /dev/null -w '%{http_code}' -b "$tmp/cookies" -H 'Host: fixture.example.test' -H 'Content-Type: application/json' -d '{"confirmed":true,"all_certain":true}' "$base/api/jobs/apply")" = 403
 test "$sum" = "$(sha256sum "$SPDTAG_MUSIC_DIR/Fixture Artist/Fixture Album/01 - Fixture.flac" | cut -d' ' -f1)"
-http "$base/health" | jq -e '.ok and .version == "0.7.7-beta.1"' >/dev/null
+http "$base/health" | jq -e '.ok and .version == "0.7.8-beta.1"' >/dev/null
 echo "Synthetic Compose smoke: architecture, allowlist, one admin, scan, RO/RW, persistent data/account, CSRF and no audio changes passed"
 
 # Real upgrade-helper integration on the disposable runner. Deliberately create

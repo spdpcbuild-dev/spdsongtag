@@ -5,7 +5,7 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 FROM python:3.12-alpine3.25@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
-LABEL org.opencontainers.image.version="0.7.7-beta.1"
+LABEL org.opencontainers.image.version="0.7.8-beta.1"
 ARG APP_UID=1000
 ARG APP_GID=1000
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/backend SPDTAG_STATIC_DIR=/app/frontend/dist SPDTAG_DATA_DIR=/data SPDTAG_MUSIC_DIR=/music SPDTAG_PORT=8080

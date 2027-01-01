@@ -66,7 +66,7 @@ def main():
             q={k:v[-1] for k,v in parse_qs(u.query).items()}
             seen.append((u.path,q))
             path=u.path
-            if path=="/api/session": data={"authenticated":True,"version":"0.7.7-beta.1","csrf":"fixture"}
+            if path=="/api/session": data={"authenticated":True,"version":"0.7.8-beta.1","csrf":"fixture"}
             elif path=="/api/dashboard":data={"files":5,"albums":1,"matched":1,"review":0,"errors":1,"pending":0,"recent":[ALBUM],"jobs":[{**JOB,"kind":dashboard_job_kind,"current":PATH+"/"+("long-path-segment/"*12)}] if dashboard_has_job else [],"write_enabled":True}
             elif path=="/api/automation":data={"settings":SETTINGS,"state":"paused" if dashboard_paused else "waiting_provider","paused":dashboard_paused,"active_jobs":[JOB],"last_run":{"id":7,"state":"running","started":1700000000},"next_run":2000000000}
             elif path=="/api/automation/report":
@@ -134,7 +134,7 @@ def main():
             expect(links.locator("a")).to_have_count(3)
             for href in ["https://buymeacoffee.com/spdpc","https://spdpc.pl","https://github.com/spdpcbuild-dev/spdsongtag"]:
                 expect(links.locator(f'a[href="{href}"]')).to_be_visible()
-            expect(links).to_contain_text("SPDsongtag v0.7.7-beta.1")
+            expect(links).to_contain_text("SPDsongtag v0.7.8-beta.1")
             assert links.evaluate("(e)=>getComputedStyle(e).borderTopWidth")=="1px"
             assert links.evaluate("(e)=>getComputedStyle(e).borderTopStyle")=="solid"
             # All navigation rows keep a usable touch target. On a normal desktop
