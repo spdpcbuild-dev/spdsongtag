@@ -15,7 +15,7 @@ from mutagen.oggopus import OggOpus
 from base64 import b64encode,b64decode
 
 EXTENSIONS = {".mp3",".flac",".m4a",".mp4",".ogg",".oga",".opus"}
-HINT_VERSION = 4
+HINT_VERSION = 5
 _AUDIO_TYPES = (MP3, MP4, FLAC, OggVorbis, OggOpus)
 _FORMATS = {MP3:"MP3", MP4:"M4A", FLAC:"FLAC", OggVorbis:"OGG", OggOpus:"OPUS"}
 _EXPECTED_TYPES = {".mp3": (MP3,), ".flac": (FLAC,), ".m4a": (MP4,), ".mp4": (MP4,),
@@ -293,6 +293,7 @@ _MIXED_NAMES = {"składanki", "skladanki", "kompilacje", "compilations", "compil
                 "wszystko i nic", "all in one", "all-in-one",
                 "singles", "single", "various", "various artists"}
 _SOUNDTRACK_NAMES = {"soundtrack", "soundtracks", "ost"}
+_VARIOUS_ARTISTS = {"various artists", "various", "v.a", "va", "różni wykonawcy"}
 
 
 def _label(value):
@@ -401,7 +402,12 @@ def infer(relative, tags):
             album_mode=False
     if album_mode:
         group="album:"+album_folder
-        artist=(tags.get("albumartist") if tagged_folder and tags.get("albumartist") and not explicit else "") or folder_artist or tag_artist or filename_artist
+        # A year or other folder decoration must not turn the parent folder of a
+        # tagged compilation into its artist.
+        album_artist=tags.get("albumartist") if tagged_folder else ""
+        if album_artist and explicit and _label(album_artist) not in _VARIOUS_ARTISTS:
+            album_artist=""
+        artist=album_artist or folder_artist or tag_artist or filename_artist
         album=folder_album
         title=filename_title or tags.get("title","")
     else:

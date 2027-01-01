@@ -81,3 +81,13 @@ class ManualTagQA(unittest.TestCase):
             "album":"Fixture Compilation","albumartist":"Various Artists","artist":"Track Artist"})
         self.assertEqual(hint["artist"],"Various Artists")
         self.assertEqual(hint["group_key"],"album:QA-Zakres/Fixture Compilation")
+
+    def test_dated_compilation_folder_keeps_various_artists(self):
+        tags={"album":"Składanka","albumartist":"Various Artists","artist":"Track Artist"}
+        for folder in ("2001 - Składanka","Składanka (2001)","[2001] Składanka","Składanka - 2001"):
+            hint=infer(f"QA-Zakres/{folder}/01 - Track.flac",tags)
+            self.assertEqual((hint["artist"],hint["album"],hint["folder_year"]),("Various Artists","Składanka","2001"),folder)
+        # A regular artist in tags still does not override an explicit artist/year hierarchy,
+        # and a marker belonging to a different album is not evidence for this folder.
+        self.assertEqual(infer("Parent/2001 - Album/01 - T.flac",{"album":"Album","albumartist":"Other"})["artist"],"Parent")
+        self.assertEqual(infer("Parent/2001 - Album/01 - T.flac",{**tags,"album":"Else"})["artist"],"Parent")

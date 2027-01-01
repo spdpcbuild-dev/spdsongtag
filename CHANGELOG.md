@@ -9,6 +9,8 @@
 - Library organizer moved to the Library section of the side menu.
 - Clearer spacing of schedule fields and name templates in both Automation tabs; neutral example names; a paused automation states that its next cycle starts only after resuming.
 - Tags and Artwork tiles in the change preview no longer touch on desktop.
+- A file unchecked in the album change preview stays unchecked after saving the other files.
+- Compilations in folders with a year in the name keep Various Artists instead of the parent folder name; the next scan corrects unconfirmed albums.
 - Renaming waits for running scans, recognition and writes; changing its settings or templates cancels a queued cycle.
 
 ### Polski
@@ -18,6 +20,8 @@
 - Organizacja biblioteki przeniesiona w menu bocznym do sekcji Biblioteka.
 - Czytelniejsze odstępy pól harmonogramu i szablonów nazw w obu zakładkach Automatyzacji; neutralne przykładowe nazwy; wstrzymany automat informuje, że następny cykl ruszy dopiero po wznowieniu.
 - Kafelki Tagi i Okładka w podglądzie zmian nie stykają się już na komputerze.
+- Plik odznaczony w podglądzie zmian albumu pozostaje odznaczony po zapisie pozostałych plików.
+- Składanki w folderach z rokiem w nazwie zachowują wykonawcę Various Artists zamiast nazwy katalogu nadrzędnego; niepotwierdzone albumy poprawi następny skan.
 - Zmiana nazw czeka na trwające skany, rozpoznawanie i zapisy; zmiana ustawień lub szablonów anuluje oczekujący cykl.
 
 ## 0.7.7-beta.1 — public beta / publiczna beta

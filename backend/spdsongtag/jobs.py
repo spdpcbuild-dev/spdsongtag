@@ -433,8 +433,8 @@ class Worker:
                             if c.execute("UPDATE files SET seen_job=?,scanned=? WHERE id=? AND digest=? AND device=? AND inode=? AND size=? AND mtime_ns=? AND error IS NULL AND missing=0",
                                          (jid,now(),old["id"],old["digest"],*identity(before))).rowcount:
                                 return
-                    elif previous_hint.get("version") in (2,3):
-                        # Existing healthy v2 metadata came from a verified read.
+                    elif previous_hint.get("version") in (2,3,4):
+                        # Existing healthy older metadata came from a verified read.
                         # Re-infer the grouping from it without hashing/re-reading
                         # a potentially huge library when inode/size/mtime/device
                         # are unchanged. Invalid/incomplete old records fall back
@@ -461,7 +461,7 @@ class Worker:
             if cached is not None and not stable:
                 raise SafetyError("changed_file")
             preserve=False
-            if stable and former_hint.get("version") in (2,3,HINT_VERSION):
+            if stable and former_hint.get("version") in (2,3,4,HINT_VERSION):
                 prior=c.execute("SELECT id,state FROM albums WHERE group_key=?",(old["group_key"],)).fetchone()
                 # Never reassign confirmed/manual/undo-protected history merely
                 # because the filename parser changed. Ordinary unconfirmed file

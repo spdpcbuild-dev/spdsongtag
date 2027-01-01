@@ -161,3 +161,9 @@ Opublikowano 1.01.2027 po jawnej zgodzie właściciela, na domyślnej gałęzi b
 - [Weryfikacja](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53117275944): 174 testy deterministyczne, skrypty rzeczywistej przeglądarki i smoke kontenerów AMD64/ARM64 PASS. Pierwszy kontener ARM64 nie uzyskał na czas stanu healthy; ta sama rewizja przeszła po ponowieniu. Rzeczywisty MusicBrainz osobny FAIL.
 - [Audyt obrazu](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53117281115), druga próba po tym błędzie CI: obie architektury, prywatność, SBOM, zawartość rejestru i anonimowe pobrania PASS; zero Critical, 51 High, 108 Medium, 21 Low, 2 Negligible na architekturę.
 - [Strona beta Pages](https://github.com/spdpcbuild-dev/spdsongtag/actions/runs/53119707328): testy i publikacja PASS. Stron live nie sprawdzono niezależnie; środowisko właściciela niepotwierdzone. [Instrukcja aktualizacji](DEPLOYMENT-0.7.8-beta.1.md).
+
+## Unreleased on DEV / Niewydane na DEV
+
+EN: Two fixes from browser QA, not in the published image: an unchecked file stays unchecked after an album save, and compilations in folders with a year keep Various Artists (hint version 5, corrected by the next scan; confirmed albums are preserved). Local evidence on synthetic audio: 175 deterministic tests and all eight real-browser scripts passed; the new browser test fails on the previous code.
+
+PL: Dwie poprawki z testów w przeglądarce, których nie ma w opublikowanym obrazie: odznaczony plik pozostaje odznaczony po zapisie albumu, a składanki w folderach z rokiem zachowują Various Artists (wersja wskazówek 5, poprawia następny skan; potwierdzone albumy bez zmian). Dowody lokalne na syntetycznym audio: 175 testów deterministycznych i wszystkie osiem skryptów rzeczywistej przeglądarki PASS; nowy test przeglądarkowy nie przechodzi na poprzednim kodzie.

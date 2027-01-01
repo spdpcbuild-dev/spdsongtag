@@ -89,10 +89,51 @@ def test_pagination(browser,directory):
         page.wait_for_function("()=>location.hash==='#album/22'")
         context.close()
     print("PASS: ordered page boundary successor after rows disappear")
+def test_unchecked_file_stays_unchecked(browser,directory):
+    """Album Save never asks, so a file left out must not be re-selected behind the user's back."""
+    album=make_fixture(directory)
+    content=lambda:{p.name:p.read_bytes() for p in album.glob("*.flac")}
+    original=content()
+    with app_process(directory,write=True) as url:
+        context=browser.new_context(base_url=url,viewport={"width":1440,"height":1000})
+        page=context.new_page();page.set_default_timeout(12000)
+        page.goto(url)
+        page.locator("input[autocomplete=username]").fill(USER)
+        page.locator("input[type=password]").first.fill(PASSWORD)
+        page.locator("input[type=password]").nth(1).fill(PASSWORD)
+        page.get_by_role("button",name="Utwórz konto i zaloguj się",exact=True).click()
+        expect(page.locator(".sidebar")).to_be_visible()
+        csrf=page.request.get(url+"/api/session").json()["csrf"]
+        assert page.request.post(url+"/api/jobs/scan",headers={"X-CSRF-Token":csrf,"Origin":url},data={"match_after":True}).ok
+        found=wait_until(lambda:page.request.get(url+"/api/albums?state=matched").json()["items"])
+        page.goto(f"{url}/#album/{found[0]['id']}")
+        skipped="01 - Fixture Track 1.flac"
+        assert skipped in original,sorted(original)
+        boxes=page.locator("table.diff tbody tr").filter(has_text=skipped).get_by_role("checkbox")
+        count=page.locator(".applybar .small")
+        expect(count).to_contain_text("Zaznaczono: 5 ")
+        boxes.first.uncheck()
+        expect(count).to_contain_text("Zaznaczono: 4 ")
+        save=page.locator(".applybar").get_by_role("button",name="Zastosuj wybrane")
+        save.click()
+        wait_until(lambda:sum(v!=original[k] for k,v in content().items())==4)
+        # The save, its status polling and the following refresh are all finished.
+        expect(page.get_by_text("Zapis potwierdzony.")).to_be_visible(timeout=15000)
+        expect(count).to_contain_text("Zaznaczono: 0 ")
+        page.wait_for_timeout(3000)
+        for box in boxes.all():expect(box).not_to_be_checked()
+        expect(save).to_be_disabled()
+        assert content()[skipped]==original[skipped]
+        boxes.first.check()
+        expect(save).to_be_enabled();save.click()
+        wait_until(lambda:content()[skipped]!=original[skipped])
+        context.close()
+    print("PASS: unchecked file stays unchecked after saving the rest of the album")
 if __name__=="__main__":
     with tempfile.TemporaryDirectory() as d,sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.environ.get("SPDTAG_CHROMIUM_PATH"),headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
         try:
             run(browser,Path(d)/"writes")
             (Path(d)/"pages").mkdir();test_pagination(browser,Path(d)/"pages")
+            test_unchecked_file_stays_unchecked(browser,Path(d)/"unchecked")
         finally:browser.close()
