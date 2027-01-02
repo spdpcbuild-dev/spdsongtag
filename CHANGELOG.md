@@ -4,9 +4,11 @@
 
 ### English
 - Save and next queues the exact selected single-album proposals and opens the next review album without waiting for file writes; queued writes and unverified outcomes remain visible.
+- Review order remains stable across page boundaries even when the next-page request is slow and albums are removed from the review list.
 
 ### Polski
 - Zapisz i następny kolejkuje dokładnie zaznaczone propozycje jednego albumu i otwiera następny bez oczekiwania na zapis plików; kolejka oraz niepotwierdzone wyniki pozostają widoczne.
+- Kolejność weryfikacji pozostaje prawidłowa na granicy stron, nawet przy opóźnionym pobieraniu następnej strony i usuwaniu albumów z listy.
 
 ## 0.7.8-beta.1 — public beta / publiczna beta
 

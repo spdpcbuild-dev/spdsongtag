@@ -99,6 +99,14 @@ function App(){
  function returnToReview(){const c=reviewContext.current;go(c?.route||'library',{kind:'albums',filter:c?.filter||''});if(c){setQuery(c.query);setPage(c.returnPage)}}
  const queueState=(c:ReviewContext)=>c.filter==='deferred'?'deferred':'review';
  async function fetchQueuePage(c:ReviewContext,p:number){const qs=new URLSearchParams({q:c.query,state:queueState(c),sort:c.sort,direction:c.direction,page:String(p),limit:String(c.pageSize)});return (await api('/albums?'+qs)).items||[]}
+ // Finish the already-started successor snapshot before modifying review
+ // membership. Offset pages shift as soon as a defer or queued apply succeeds.
+ // This waits only for list metadata, never for a background file write.
+ async function freezeReviewSuccessors(){
+  const c=reviewContext.current;if(!c)return;
+  if(c.refresh){const refresh=c.refresh;await refresh;if(c.refresh===refresh)c.refresh=null}
+  if(c.nextPage){const pending=c.nextPage;const ids=await pending;if(c.nextPage===pending){c.queue.push(...ids);c.nextPage=null}}
+ }
  async function nextReview(current:number){
   const c=reviewContext.current||{route:'library',query:'',filter:'',sort:'recent',direction:'desc',page:1,returnPage:1,pageSize:25,queue:[],nextPage:null,refresh:null};
   reviewContext.current=c;
@@ -125,7 +133,7 @@ function App(){
    }})().catch(()=>{});
   }else{returnToReview();notice(l('Brak kolejnych albumów do weryfikacji.','No more albums to review.'))}
  }
- async function deferAlbum(){if(!albumId||busy)return;setBusy(true);setError('');try{await api('/albums/'+albumId+'/defer',{deferred:true});await nextReview(albumId)}catch(e){fail(e);setReload(x=>x+1)}finally{setBusy(false)}}
+ async function deferAlbum(){if(!albumId||busy)return;const id=albumId;setBusy(true);setError('');try{await freezeReviewSuccessors();if(routeRef.current!=='album/'+id)return;await api('/albums/'+id+'/defer',{deferred:true});await nextReview(id)}catch(e){fail(e);setReload(x=>x+1)}finally{setBusy(false)}}
  async function uploadArtwork(file:File,replace=false){if(!albumId||busy)return;if(file.size>10*1024*1024){setError(l('Maksymalny rozmiar okładki to 10 MB.','Maximum artwork size is 10 MB.'));return}setBusy(true);setError('');try{const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));await api('/albums/'+albumId+'/covers/upload',{data:btoa(binary),replace});setChosenFields(v=>v.includes('has_cover')?v:[...v,'has_cover']);setReload(x=>x+1);notice(l('Okładka przygotowana do podglądu i zapisu.','Artwork prepared for preview and writing.'))}catch(e){fail(e)}finally{setBusy(false)}}
  function rememberLibraryKind(k:string){if(!['albums','folders','artists','tracks'].includes(k))return;setKind(k);try{localStorage.setItem('spd-library-kind',k)}catch{}}
  function changeKind(k:string){if(k!==kind)setData(null);rememberLibraryKind(k);setPage(1);setSelected([]);setFilter('')}
@@ -184,6 +192,7 @@ function App(){
   const requested=chosenFields.filter(field=>proposals.some((p:Row)=>!field.startsWith('_')&&(p.new[field]!==p.old[field]&&Object.prototype.hasOwnProperty.call(p.new,field)||field==='has_cover'&&p.new._replace_cover)));
   if(!proposals.length||!requested.length)return;
   const id=albumId;albumApplyLock.current=true;setBusy(true);setError('');try{
+   if(next){await freezeReviewSuccessors();if(routeRef.current!=='album/'+id)return}
    const r=await api('/jobs/apply',{proposal_ids:proposals.map((p:Row)=>p.id),confirmed:true,fields:requested,overwrite:true,artwork:true,review_next:next});
    notice(t('jobCreated')+' #'+r.job_id);
    if(next){

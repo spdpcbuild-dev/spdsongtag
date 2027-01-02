@@ -82,10 +82,32 @@ def test_pagination(browser,directory):
         page.locator(".album-table .table-primary-link").last.click()
         expect(page.get_by_role("button",name="Odłóż teraz",exact=True)).to_be_visible()
         assert page.url.endswith("/20"),page.url
+        # Hold the successor-page request before it reaches the server. If
+        # album 21 is deferred during this gap, offset pagination shifts album
+        # 22 into the preceding page. The next mutation must wait for the
+        # in-flight successor snapshot, not for the worker's file writes.
+        page.evaluate("""()=>{
+            const original=window.fetch.bind(window);let resume;
+            const gate=new Promise(resolve=>{resume=resolve});
+            window.reviewPageHeld=false;window.defer21Sent=false;
+            window.releaseReviewPage=resume;
+            window.fetch=async(input,init)=>{
+                const u=new URL(typeof input==='string'?input:input.url,location.origin);
+                if(location.hash==='#album/21' && u.pathname==='/api/albums' && u.searchParams.get('page')==='3' && !window.reviewPageHeld){
+                    window.reviewPageHeld=true;await gate;
+                }
+                if(u.pathname==='/api/albums/21/defer')window.defer21Sent=true;
+                return original(input,init);
+            };
+        }""")
         page.get_by_role("button",name="Odłóż teraz",exact=True).click()
         page.wait_for_function("()=>location.hash==='#album/21'")
         expect(page.get_by_role("button",name="Odłóż teraz",exact=True)).to_be_visible()
+        page.wait_for_function("()=>window.reviewPageHeld===true")
         page.get_by_role("button",name="Odłóż teraz",exact=True).click()
+        expect(page.get_by_role("button",name="Odłóż teraz",exact=True)).to_be_disabled()
+        assert not page.evaluate("window.defer21Sent"),"mutation raced with successor-page snapshot"
+        page.evaluate("window.releaseReviewPage()")
         page.wait_for_function("()=>location.hash==='#album/22'")
         context.close()
     print("PASS: ordered page boundary successor after rows disappear")
