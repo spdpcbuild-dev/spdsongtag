@@ -1,5 +1,13 @@
 # SPDsongtag — Changelog / Historia zmian
 
+## Unreleased / Niewydane (DEV)
+
+### English
+- Save and next queues the exact selected single-album proposals and opens the next review album without waiting for file writes; queued writes and unverified outcomes remain visible.
+
+### Polski
+- Zapisz i następny kolejkuje dokładnie zaznaczone propozycje jednego albumu i otwiera następny bez oczekiwania na zapis plików; kolejka oraz niepotwierdzone wyniki pozostają widoczne.
+
 ## 0.7.8-beta.1 — public beta / publiczna beta
 
 ### English

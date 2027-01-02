@@ -41,6 +41,15 @@ def server(data_dir,port,write):
     # Never permit network access for artwork providers during this test.
     app.state.covers.http.close()
     app.state.covers.http=httpx.Client(transport=httpx.MockTransport(lambda req:httpx.Response(404)))
+    # Test-only gate before the worker begins an apply job (no mutation lock is held).
+    # This proves navigation and subsequent submissions do not rely on write completion.
+    if os.environ.get("SPDTAG_UI_HOLD_APPLY")=="1":
+        worker=app.state.worker;run_job=worker.run_job;gate=directory/"hold-apply"
+        def gated_run(job):
+            if job["kind"]=="apply":
+                while gate.exists() and not worker.stop_event.is_set():time.sleep(.05)
+            return run_job(job)
+        worker.run_job=gated_run
     uvicorn.run(app,host="127.0.0.1",port=port,log_level="warning")
 
 def make_fixture(directory):
@@ -68,12 +77,12 @@ def wait_until(fn,timeout=40):
     raise AssertionError(f"condition not met: {last!r}")
 
 @contextlib.contextmanager
-def app_process(directory,write=True):
+def app_process(directory,write=True,hold_apply=False):
     with socket.socket() as s:
         s.bind(("127.0.0.1",0));port=s.getsockname()[1]
     command=[os.environ.get("SPDTAG_BACKEND_PYTHON",sys.executable),str(Path(__file__).resolve()),
              "--server",str(directory),str(port),"rw" if write else "ro"]
-    env={**os.environ,"PYTHONPATH":str(ROOT/"backend"),"PYTHONDONTWRITEBYTECODE":"1"}
+    env={**os.environ,"PYTHONPATH":str(ROOT/"backend"),"PYTHONDONTWRITEBYTECODE":"1","SPDTAG_UI_HOLD_APPLY":"1" if hold_apply else "0"}
     with tempfile.TemporaryFile(mode="w+b") as log:
         proc=subprocess.Popen(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT)
         url=f"http://127.0.0.1:{port}"

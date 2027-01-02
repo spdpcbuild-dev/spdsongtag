@@ -1,5 +1,5 @@
 """Deferred queue and owner-provided metadata/artwork on synthetic silence."""
-import base64, io, unittest
+import base64, io, shutil, unittest
 from PIL import Image
 import test_core as core
 from spdsongtag.tags import read_audio
@@ -47,6 +47,33 @@ class ReviewFlowQA(unittest.TestCase):
         hist=self.client.get("/api/history?category=tags&state=applied").json()["items"]
         self.post("/jobs/undo",{"confirmed":True,"operation_ids":[h["id"] for h in hist]});self.drain()
         self.assertEqual([core.sha(p) for p in files],originals)
+
+    def test_review_next_queues_exact_album_without_waiting_for_worker(self):
+        files=self.make_files()
+        shutil.copytree(files[0].parent,files[0].parent.with_name("Fixture Album B"))
+        self.post("/jobs/scan",{"match_after":False});self.drain()
+        albums=self.client.get("/api/albums").json()["items"]
+        self.assertEqual(len(albums),2)
+        proposals=[]
+        for a in albums:
+            self.post(f"/albums/{a['id']}/manual-album",{"changes":{"genre":"Queued QA"}})
+            proposals.append([p["id"] for p in self.client.get(f"/api/albums/{a['id']}").json()["proposals"]])
+        def body(ids):return {"proposal_ids":ids,"review_next":True,"confirmed":True,"overwrite":True,"fields":["genre"]}
+        db=self.app.state.db
+        for ids,status in [(proposals[0]+[99999999],409),([proposals[0][0],proposals[1][0]],400)]:
+            r=self.client.post("/api/jobs/apply",headers=self.headers,json=body(ids));self.assertEqual(r.status_code,status,r.text)
+        self.assertFalse(db.all("SELECT id FROM jobs WHERE kind='apply'"))
+        a=self.post("/jobs/apply",body(proposals[0][:1]))["job_id"]
+        # A second submission for the same album is rejected, even when it
+        # targets different proposals. Another album can queue independently.
+        r=self.client.post("/api/jobs/apply",headers=self.headers,json=body(proposals[0][1:]));self.assertEqual(r.status_code,409,r.text)
+        b=self.post("/jobs/apply",body(proposals[1]))["job_id"]
+        self.assertEqual([(j["id"],j["state"]) for j in db.all("SELECT id,state FROM jobs WHERE kind='apply' ORDER BY id")],[(a,"queued"),(b,"queued")])
+        self.assertFalse(db.all("SELECT id FROM journal"))
+        self.drain()
+        for jid,n in ((a,1),(b,len(proposals[1]))):
+            j=self.client.get(f"/api/jobs/{jid}/status").json()
+            self.assertEqual(j["state"],"completed",j);self.assertEqual(j["written_fields"],n,j)
 
     def test_explicit_replacement_preserves_old_artwork_until_apply_and_undo(self):
         files=self.make_files()

@@ -36,6 +36,10 @@ Domyślny port Compose jest dostępny tylko lokalnie; dla zaufanej sieci LAN ust
 
 W Ustawieniach włączaj i ustawiaj kolejność źródeł: osadzone obrazy, lokalne pliki `cover.jpg` / `folder.jpg` / `front.png`, dokładne wydanie CAA i opcjonalna grupa wydania (bez klucza), Fanart.tv (opcjonalne klucze projektowy/osobisty, [dostęp API](https://fanart.tv/get-an-api-key/)) oraz Wikimedia Commons (tylko powiązane encje Wikidata z odpowiednią licencją obrazu). Alternatywne okładki wymagają ręcznej weryfikacji. Klucze są przechowywane lokalnie i maskowane. Obrazy są walidowane i cache'owane w /data. Respektuj prawa do indywidualnych okładek i atrybucję. Raport braków opiera się na odczytanych tagach; wyszukaj okładkę w widoku albumu, wybierz ją i osobno zatwierdź osadzanie. Istniejące okładki są chronione. Sam skan nie zmienia plików, Apply nie pobiera nowych obrazów. Wykonuj masowe operacje wyłącznie w jawnie ustawionym zakresie automatyzacji i sprawdzaj raport; przed odbiorem przetestuj na kopiach.
 
+## Weryfikacja ręczna (wersja deweloperska)
+
+**Zapisz i następny** przekazuje dokładnie zaznaczone propozycje do trwałej kolejki zadań na serwerze i otwiera następny album, nie czekając na zapis tagów ani okładek. Odrzucone zlecenie pozostawia bieżący album. Jeden worker zapisuje w tle; w sesji weryfikacji widać liczbę oczekujących zapisów oraz odnośnik do albumu, którego zapisu nie potwierdzono w pełni. Zadania i Historia są dostępne również po odświeżeniu lub ponownym logowaniu. Zwykły zapis albumu nadal czeka na weryfikację, a potwierdzanie masowe, uprawnienia, odczyt kontrolny i cofanie pozostają bez zmian.
+
 ## Automatyzacja, historia i powiadomienia
 
 - W Automatyzacji opcjonalnie ustaw **Godzinę rozpoczęcia** w strefie `TZ` kontenera (domyślnie UTC). Pierwszy cykl czeka na wybraną godzinę; interwały całodobowe zachowują ją przy zmianie czasu. Pozostałe interwały liczą upływ godzin. Puste pole zachowuje dotychczasowe działanie. Uruchom teraz nie przesuwa przyszłego cyklu; zaległy cykl startuje raz po zwolnieniu kolejki.

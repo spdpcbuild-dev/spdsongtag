@@ -1,4 +1,4 @@
-"""Actual compiled SPA on generated silence: defer, manual album edits, verified next."""
+"""Actual compiled SPA on generated silence: defer, manual edits and asynchronous next."""
 import os, tempfile, shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
@@ -42,7 +42,7 @@ def run(browser,directory):
         with page.expect_request(lambda request:request.url.endswith("/api/jobs/apply") and request.method=="POST") as submitted:
             page.get_by_role("button",name="Zapisz i następny",exact=True).click()
         body=submitted.value.post_data_json
-        assert body["confirmed"] and body["overwrite"] and body["artwork"] and body["proposal_ids"],body
+        assert body["review_next"] and body["confirmed"] and body["overwrite"] and body["artwork"] and body["proposal_ids"],body
         expect(page.locator("[role=dialog]")).to_have_count(0)
         page.wait_for_function("()=>location.hash==='#review'")
         page.get_by_role("button",name="Menu",exact=True).click()
@@ -57,7 +57,7 @@ def run(browser,directory):
         page.get_by_role("button",name="Resume review",exact=True).click()
         expect(page.get_by_role("button",name="Defer for now",exact=True)).to_be_visible()
         context.close()
-    print("PASS: real mobile PL defer + verified write-next and desktop EN restore")
+    print("PASS: real mobile PL defer + queued write-next and desktop EN restore")
 def test_pagination(browser,directory):
     (directory/"silence-library").mkdir()
     with app_process(directory,write=False) as url:
@@ -89,6 +89,64 @@ def test_pagination(browser,directory):
         page.wait_for_function("()=>location.hash==='#album/22'")
         context.close()
     print("PASS: ordered page boundary successor after rows disappear")
+def test_queued_review_saves(browser,directory):
+    album=make_fixture(directory)
+    shutil.copytree(album,album.parent/"Fixture Album B")
+    shutil.copytree(album,album.parent/"Fixture Album C")
+    gate=directory/"hold-apply";gate.touch()
+    with app_process(directory,write=True,hold_apply=True) as url:
+        context=browser.new_context(base_url=url,viewport={"width":1440,"height":1000})
+        page=context.new_page();page.set_default_timeout(12000);page.goto(url)
+        page.locator("input[autocomplete=username]").fill(USER)
+        page.locator("input[type=password]").first.fill(PASSWORD)
+        page.locator("input[type=password]").nth(1).fill(PASSWORD)
+        page.get_by_role("button",name="Utwórz konto i zaloguj się",exact=True).click()
+        expect(page.locator(".sidebar")).to_be_visible()
+        db=DB(directory/"persisted-data"/"spdsongtag.sqlite3")
+        csrf=page.request.get(url+"/api/session").json()["csrf"]
+        r=page.request.post(url+"/api/jobs/scan",headers={"X-CSRF-Token":csrf,"Origin":url},data={"match_after":False})
+        assert r.ok,r.text();wait_until(lambda:db.one("SELECT state FROM jobs WHERE id=?",(r.json()["job_id"],))["state"]=="completed")
+        with db.connect(immediate=True) as c:c.execute("UPDATE albums SET state='review'")
+        page.locator(".sidebar").get_by_role("button",name="Do weryfikacji",exact=False).click()
+        expect(page.locator(".album-table tbody tr")).to_have_count(3)
+        page.locator(".album-table .table-primary-link").first.click()
+        ids=[]
+        for i in range(3):
+            expect(page.get_by_role("button",name="Edytuj tagi całego albumu")).to_be_visible()
+            aid=int(page.url.split("/")[-1]);assert aid not in ids;ids.append(aid)
+            page.get_by_role("button",name="Edytuj tagi całego albumu").click()
+            page.locator("[role=dialog]").get_by_label("Gatunek",exact=True).fill("Queued fixture")
+            page.locator("[role=dialog]").get_by_role("button",name="Zapisz",exact=True).click()
+            save=page.get_by_role("button",name="Zapisz i następny",exact=True)
+            expect(save).to_be_enabled()
+            if i==0:
+                # A rejected enqueue is not a successful save-and-next.
+                page.route("**/api/jobs/apply",lambda route:route.fulfill(status=409,json={"detail":"operation_in_progress"}),times=1)
+                save.click();expect(page.locator("main .panel.bad")).to_be_visible()
+                expect(save).to_be_enabled();assert page.url.endswith("/"+str(aid))
+                assert not db.all("SELECT id FROM jobs WHERE kind='apply'")
+            save.click()
+            if i<2:page.wait_for_function("(id)=>location.hash.startsWith('#album/') && !location.hash.endsWith('/'+id)",arg=aid,timeout=5000)
+            else:page.wait_for_function("()=>location.hash==='#review'",timeout=5000)
+            active=db.all("SELECT id,state FROM jobs WHERE kind='apply' ORDER BY id")
+            assert len(active)==i+1 and all(j["state"] in ("running","queued") for j in active),active
+            assert not db.one("SELECT id FROM journal LIMIT 1"),"worker wrote before gate release"
+        expect(page.get_by_text("Zapisy albumów w kolejce lub w trakcie: 3")).to_be_visible()
+        # Change one synthetic file outside the app. A failed queued write must
+        # be reported without sending the reviewer back or losing the album link.
+        changed=db.one("SELECT f.path FROM files f JOIN albums a ON a.group_key=f.group_key WHERE a.id=? LIMIT 1",(ids[0],))["path"]
+        with (directory/"silence-library"/changed).open("ab") as f:f.write(b"external synthetic change")
+        gate.unlink()
+        wait_until(lambda:len(db.all("SELECT id FROM jobs WHERE kind='apply' AND state IN ('completed','completed_with_errors','completed_with_skips','failed','cancelled')"))==3)
+        states=[j["state"] for j in db.all("SELECT state FROM jobs WHERE kind='apply' ORDER BY id")]
+        assert states==["completed_with_errors","completed","completed"],states
+        expect(page.get_by_role("alert").filter(has_text="Zapis nie został w pełni potwierdzony:")).to_be_visible()
+        assert page.url.endswith("#review"),page.url
+        page.get_by_role("alert").get_by_role("button",name="Otwórz album",exact=True).click()
+        page.wait_for_function("(id)=>location.hash==='#album/'+id",arg=ids[0])
+        context.close()
+    print("PASS: three durable queued writes, immediate navigation, and failed album recovery")
+
 def test_unchecked_file_stays_unchecked(browser,directory):
     """Album Save never asks, so a file left out must not be re-selected behind the user's back."""
     album=make_fixture(directory)
@@ -136,4 +194,5 @@ if __name__=="__main__":
             run(browser,Path(d)/"writes")
             (Path(d)/"pages").mkdir();test_pagination(browser,Path(d)/"pages")
             test_unchecked_file_stays_unchecked(browser,Path(d)/"unchecked")
+            test_queued_review_saves(browser,Path(d)/"queue")
         finally:browser.close()

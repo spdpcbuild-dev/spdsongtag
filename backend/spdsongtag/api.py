@@ -100,6 +100,7 @@ class Apply(BaseModel):
     fields: list[str]=Field(default_factory=list,max_length=30)
     overwrite: bool=False
     artwork: bool=False
+    review_next: bool=False
 class Undo(BaseModel):
     confirmed: bool
     operation_ids: list[str]=Field(min_length=1,max_length=5000)
@@ -384,6 +385,7 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
         if body.all_certain and (body.album_ids or body.proposal_ids) or not (body.all_certain or body.album_ids or body.proposal_ids):
             raise HTTPException(400,"select_scope")
         if any(k not in (*BASE_FIELDS,"has_cover") for k in body.fields):raise HTTPException(400,"invalid_tag")
+        if body.review_next and (not body.proposal_ids or body.album_ids or body.all_certain):raise HTTPException(400,"select_scope")
         conditions=["p.version=a.version","p.applied=0","f.missing=0","a.deferred=0","NOT EXISTS(SELECT 1 FROM job_items i JOIN jobs j ON i.job_id=j.id WHERE j.kind='apply' AND CAST(p.id AS TEXT)=i.target AND i.state IN ('queued','running') AND j.state IN ('queued','running','paused','cancelling'))","a.state IN ('matched','selected','partial')"];args=[]
         if body.all_certain:conditions.append("a.state='matched'")
         if body.album_ids:conditions.append("a.id IN ("+",".join("?" for _ in body.album_ids)+")");args.extend(body.album_ids)
@@ -392,6 +394,19 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
             jid=new_job(db,"apply",body.model_dump(),c=c)
             c.execute("""INSERT OR IGNORE INTO job_items(job_id,target) SELECT ?,CAST(p.id AS TEXT) FROM proposals p JOIN albums a ON a.id=p.album_id JOIN files f ON f.id=p.file_id WHERE """+" AND ".join(conditions),(jid,*args))
             if not c.execute("SELECT 1 FROM job_items WHERE job_id=? LIMIT 1",(jid,)).fetchone():raise HTTPException(400,"no_changes")
+            if body.review_next:
+                # The UI advances as soon as this transaction commits. Accept
+                # exactly the requested proposal set for a single album or roll
+                # the entire job back; never silently queue only a subset.
+                accepted=c.execute("""SELECT COUNT(*) AS n,COUNT(DISTINCT p.album_id) AS albums FROM job_items i
+                    JOIN proposals p ON CAST(p.id AS TEXT)=i.target WHERE i.job_id=?""",(jid,)).fetchone()
+                if accepted["n"]!=len(set(body.proposal_ids)):raise HTTPException(409,"stale_proposal")
+                if accepted["albums"]!=1:raise HTTPException(400,"select_scope")
+                active=c.execute("""SELECT 1 FROM job_items i JOIN jobs j ON j.id=i.job_id JOIN proposals p ON CAST(p.id AS TEXT)=i.target
+                    WHERE j.kind='apply' AND j.id<>? AND j.state IN ('queued','running','paused','cancelling')
+                    AND i.state IN ('queued','running') AND p.album_id IN (SELECT p2.album_id FROM job_items i2
+                    JOIN proposals p2 ON CAST(p2.id AS TEXT)=i2.target WHERE i2.job_id=?) LIMIT 1""",(jid,jid)).fetchone()
+                if active:raise HTTPException(409,"operation_in_progress")
         worker.notify();return {"job_id":jid}
 
     @app.post("/api/jobs/undo",dependencies=[Depends(mutate)])

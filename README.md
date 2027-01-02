@@ -39,6 +39,10 @@ Recreate with `docker compose up -d`; explicit confirmation is still required. O
 
 MusicBrainz lookup uses the public service (non-commercial use, request limiter, local cache). AcoustID requires an application client key and fpcalc; Cover Art Archive provides optional artwork. No recording is downloaded. Respect service/data licenses; see [PLAN](docs/PLAN.md).
 
+## Manual review (development)
+
+**Save and next** adds the exact selected proposal set to the durable server job queue, then opens the next album without waiting for tag or artwork writes. A rejected submission keeps the current album open. The single write worker continues in the background; the review session shows the pending count and links to any album whose write was not fully verified. Jobs and History remain available after reloading or signing in again. Ordinary single-album Save still waits for verification; bulk confirmation, write permissions, readback and Undo are unchanged.
+
 ## Automation, history and notifications
 
 - In Automation, optionally set **Start time** in the container's `TZ` (UTC if unset). The first scheduled run waits until the chosen local time; whole-day intervals retain that clock time across daylight saving changes. Other intervals repeat in elapsed hours. Leave blank for the original interval behavior. Run now keeps a future scheduled slot; overdue cycles run once when the worker is available, not in a burst.
