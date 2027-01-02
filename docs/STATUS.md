@@ -216,3 +216,18 @@ PL: Odświeżono publiczną betę `0.7.8-beta.1` bez podnoszenia wersji i awansu
 
 
 **Owner deployment / Wdrożenie właściciela (2 January / 2.01.2027, 14:19 CET):** The owner reported executing the safe drain block first, then upgrading SPDsongtag through Dozzle successfully. Functional acceptance will be performed later; the two new checks for queue notification/count and exact-job success/failure in Jobs/History were appended to the owner's Google Tasks checklist. This is owner-reported deployment, not a new independent Docker inspect; no backup completion, health or runtime digest is asserted without evidence. / Właściciel potwierdził wykonanie najpierw bloku bezpiecznego zatrzymania zadań, następnie poprawną aktualizację przez Dozzle. Odbiór funkcjonalny później; dopisano dwa testy potwierdzenia kolejki/licznika oraz wyniku sukces/błąd w Zadaniach i Historii konkretnego albumu. To relacja właściciela, nie nowy niezależny Docker inspect; nie potwierdzamy kopii, health ani digestu działającego kontenera bez dowodu.
+
+
+## Owner acceptance — 2 January 2027 / Odbiór właściciela — 2 stycznia 2027
+
+**English:** On 2 January 2027 at 16:34 CET, the owner’s checklist for **0.7.8-beta.1** contains one completed and nine open items.
+
+- [x] Current deployed image: GHCR tag, container health and retained settings checked by the owner.
+
+This records the owner’s acceptance of that specific check. It does not establish a fresh independent runtime digest or acceptance of the queued-write, History, tagging or automation functions yet. No promotion or image rebuild is required for this documentation record.
+
+**Polski:** 2 stycznia 2027 r. o 16:34 CET lista odbiorowa **0.7.8-beta.1** zawiera jedną ukończoną i dziewięć otwartych pozycji.
+
+- [x] Bieżący wdrożony obraz: tag GHCR, health kontenera i zachowanie ustawień sprawdzone przez właściciela.
+
+Wpis dokumentuje odbiór tego konkretnego testu przez właściciela. Nie jest nowym niezależnym odczytem digestu działającego obrazu ani odbiorem kolejki zapisów, Historii, tagowania i automatyzacji. Bez awansu wydania ani ponownego budowania obrazu.
