@@ -10,8 +10,8 @@ import hashlib
 from pathlib import Path
 import sys
 
-SOURCE = "4e1c1896345ab61e6d056068697ebf95db558ad0"
-DIGEST = "sha256:68c527b159d64ae739ededc666937359c0721200af08e055ceca081210fafcbd"
+SOURCE = "8bb2c64440f68761c3fd3640b699d900e4ec626b"
+DIGEST = "sha256:b4edd34a8ad853ed1d359e1d3ca6ba25ea6806eba722ea611c3764c663fe8e71"
 UPDATER_BLOB = "1d6cd57ecdfcce2ed4336fa3160ea47bb28a86d9"
 TAG = "ghcr.io/spdpcbuild-dev/spdsongtag-beta:0.7.8-beta.1"
 
