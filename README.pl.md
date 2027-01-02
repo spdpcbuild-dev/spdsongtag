@@ -38,6 +38,8 @@ W Ustawieniach włączaj i ustawiaj kolejność źródeł: osadzone obrazy, loka
 
 ## Weryfikacja ręczna (wersja deweloperska)
 
+**Do weryfikacji:** najlepsze punktowo wydanie jest domyślnie zaznaczone w podglądzie tagów (bez zapisu). Zaznacz albumy („Zaznacz wszystkie na stronie” dotyczy tylko bieżącej strony), wybierz **Akceptuj najlepsze**, sprawdź proponowane wydania i potwierdź. Do kolejki trafiają tylko zaznaczone albumy z propozycją, a zapisywane są tagi; okładki wybiera się osobno. Cały kafel lub wiersz otwiera album, niezależnie od checkboxa. Na telefonie większa okładka i tytuł, zwięzłe informacje o plikach i formacie oraz jeden rząd tagów, okładki i statusu.
+
 **Zapisz i następny** przekazuje dokładnie zaznaczone propozycje do trwałej kolejki zadań na serwerze i otwiera następny album, nie czekając na zapis tagów ani okładek. Odrzucone zlecenie pozostawia bieżący album. Jeden worker zapisuje w tle; sesja weryfikacji potwierdza przyjęcie do kolejki i pokazuje liczbę oczekujących zapisów. Wyniki udanych i nieudanych zapisów są w Zadaniach wraz z nazwą albumu i odnośnikiem do dokładnego zadania w Historii; stos powiadomień o błędach w tle nie przerywa weryfikacji. Zadania i Historia są dostępne również po odświeżeniu lub ponownym logowaniu. Zwykły zapis albumu nadal czeka na weryfikację, a potwierdzanie masowe, uprawnienia, odczyt kontrolny i cofanie pozostają bez zmian.
 
 ## Automatyzacja, historia i powiadomienia

@@ -487,3 +487,45 @@ button.nav.active{background:var(--hover);color:var(--accent);border-color:var(-
 .next-cycle{text-align:right}
 .next-paused{display:block;margin-top:2px}
 .tag-field-help{margin:4px 0 10px}
+
+/* Album cards: entire surface navigates; the selection checkbox is independent. */
+.album-table .mobile-file-info{display:none}
+.album-table .album-select{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.album-table .album-select input{margin:0}
+.album-table .album-cta{display:inline-flex;align-items:center;gap:4px;color:var(--accent);font-weight:650;font-size:11px}
+.album-table tbody tr:focus-within .album-cta,.album-table tbody tr:hover .album-cta{text-decoration:underline}
+.recommended-release{border:1px solid var(--accent);border-radius:8px;padding:10px;margin:6px 0}
+.review-batch-list{max-height:36vh;overflow:auto;min-width:0;margin:10px 0}
+.review-batch-list .source{gap:12px;overflow-wrap:anywhere}
+@media(max-width:600px){
+ .album-table.responsive tbody tr{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 8px;padding:10px;position:relative}
+ .album-table.responsive .mobile-main{grid-column:1/-1;min-width:0}
+ .album-table.is-selectable .mobile-main{padding-left:30px!important}
+ .album-table.responsive .mobile-check{position:absolute;top:8px;left:8px;min-height:0;width:28px;display:block;z-index:1}
+ .album-table .album-select{width:28px;height:36px}
+ .album-table .album-upper{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:6px;align-items:center}
+ .album-table .album-row{gap:7px;min-width:0}
+ .album-table .album-row .cover.cover-frame.compact{width:56px;height:56px}
+ .album-table .album-name{font-size:15px;line-height:1.2}
+ .album-table .album-row .mobile-label{display:block;font-size:12px;line-height:1.3}
+ .album-table .mobile-file-info{display:grid;gap:3px;font-size:10px;color:var(--muted);text-align:right;max-width:100px;line-height:1.3}
+ .album-table .mobile-file-info b{font-size:12px;color:var(--ink);font-weight:750}
+ .album-table.responsive .album-files,.album-table.responsive .album-format{display:none!important}
+ .album-table .album-tags,.album-table .album-artwork,.album-table .album-status{grid-column:auto;min-width:0}
+ .album-table .album-status{text-align:right}
+ .album-table .album-status .tag{font-size:10px;padding:3px 5px}
+ .album-table .album-artwork{text-align:center}
+ .album-table .album-artwork .cover-meta{justify-content:center}
+ .album-table .mobile-actions{display:flex;justify-content:flex-end;grid-column:1/-1}
+}
+@media(max-width:360px){
+ .album-table .album-row .cover.cover-frame.compact{width:43px;height:43px}
+ .album-table .album-name{font-size:13px}
+ .album-table .album-row .mobile-label{font-size:10px}
+ .album-table .mobile-file-info{max-width:77px;font-size:9px}
+}
+@media(max-width:360px){
+ .album-table.responsive tbody tr{padding:8px}
+ .album-table .album-upper{gap:3px}
+ .album-table .album-row{gap:4px}
+}

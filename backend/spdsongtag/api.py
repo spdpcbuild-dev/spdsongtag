@@ -20,7 +20,8 @@ from .auth import Auth
 from .covers import CoverManager, SOURCES
 from .filesystem import SafetyError,scope_prefix,directory_fd
 from .providers import Providers,is_id
-from .jobs import Worker,new_job,create_match_job,summarize,TERMINAL,request_cancel
+from .jobs import Worker,new_job,create_match_job,summarize,TERMINAL,request_cancel,save_proposals
+from .matching import candidate_changes
 from .job_display import describe_target
 from .tags import BASE_FIELDS
 from . import __version__
@@ -72,6 +73,16 @@ def csv_safe(value):
     return chr(39)+value if value.lstrip().startswith(('=','+','-','@')) or value.startswith(('\t','\r','\n')) else value
 
 
+def review_candidate(album, candidates):
+    """An unconfirmed recommendation is read-only until explicit acceptance."""
+    if album["state"]!="review" or album["deferred"]:return None
+    best=max(candidates,key=lambda x:x["score"],default=None)
+    return best if best and best.get("mapping") else None
+
+def review_summary(candidate,updated):
+    if not candidate:return None
+    return {**{k:candidate.get(k) for k in ("id","title","artist","date","country","format","score","complete","mapped","count")},"updated":updated}
+
 class Login(BaseModel):
     username: str=Field(max_length=64)
     password: str=Field(max_length=256)
@@ -101,6 +112,16 @@ class Apply(BaseModel):
     overwrite: bool=False
     artwork: bool=False
     review_next: bool=False
+class ReviewSelection(BaseModel):
+    album_id: int
+    release_id: str=Field(max_length=40)
+    updated: float
+    file_ids: list[int]|None=Field(default=None,min_length=1,max_length=351)
+class ReviewApply(BaseModel):
+    confirmed: bool
+    albums: list[ReviewSelection]=Field(min_length=1,max_length=200)
+    fields: list[str]=Field(min_length=1,max_length=30)
+    overwrite: bool=False
 class Undo(BaseModel):
     confirmed: bool
     operation_ids: list[str]=Field(min_length=1,max_length=5000)
@@ -235,7 +256,7 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
         elif state:where.append("a.deferred=0 AND a.state=?");args.append(state)
         order=order_by(sort if sort!="artwork" else "recent",direction,{"recent":"a.updated","title":"a.title COLLATE NOCASE","artist":"a.artist COLLATE NOCASE","score":"a.score","state":"CASE WHEN a.deferred=1 THEN 'deferred' ELSE a.state END","folder":"a.folder COLLATE NOCASE","files":"files","formats":"formats COLLATE NOCASE"},"recent","desc","a.id")
         w=" AND ".join(where)
-        select_sql="""SELECT a.id,a.title,a.artist,a.folder,a.state,a.deferred,a.score,a.selected,
+        select_sql="""SELECT a.id,a.title,a.artist,a.folder,a.state,a.deferred,a.score,a.selected,a.updated,CASE WHEN a.state='review' AND a.deferred=0 THEN a.candidates ELSE NULL END AS review_candidates,
              (SELECT COUNT(*) FROM files f WHERE f.group_key=a.group_key AND f.missing=0 AND f.error IS NULL) AS files,
              (SELECT group_concat(DISTINCT format) FROM files f WHERE f.group_key=a.group_key AND f.missing=0 AND f.error IS NULL) AS formats
              FROM albums a WHERE """+w
@@ -256,7 +277,9 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
         else:
             result=paginated(db,select_sql,"SELECT COUNT(*) AS n FROM albums a WHERE "+w,args,order,page,limit)
         metadata=covers.list_metadata(result["items"])
-        for item in result["items"]:item["cover"]=metadata.get(item["id"])
+        for item in result["items"]:
+            item["cover"]=metadata.get(item["id"])
+            item["review_best"]=review_summary(review_candidate(item,loads(item.pop("review_candidates"),[]) or []),item["updated"])
         return result
 
     @app.get("/api/library",dependencies=[Depends(logged)])
@@ -286,8 +309,15 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
         for p in props:p["old"]=loads(p["old"],{});p["new"]=loads(p["new"],{})
         candidates=loads(a.pop("candidates"),[])
         selected=next((x for x in candidates if x["id"]==a["selected"]),None)
+        best=review_candidate(a,candidates)
+        if best and not props:
+            by_id={f["id"]:f for f in files if not f["error"]}
+            props=[{"id":-f["id"],"file_id":f["id"],"source":"MusicBrainz","score":best["score"],"old":f["tags"],
+                    "new":candidate_changes(best,m),"applied":0}
+                   for m in best["mapping"] if (f:=by_id.get(m["file_id"]))]
+        else:best=None
         for c in candidates:c.pop("mapping",None);c.pop("signature",None)
-        return {**a,"files":files,"proposals":props,"candidates":candidates,"selected_release":selected,"cover":covers.display_info(album_id)}
+        return {**a,"files":files,"proposals":props,"candidates":candidates,"selected_release":selected,"review_best":review_summary(best,a["updated"]),"cover":covers.display_info(album_id)}
 
     @app.get("/api/albums/{album_id}/cover",dependencies=[Depends(logged)])
     def cover(album_id:int,cached_only:bool=False):
@@ -413,6 +443,41 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
                 c.execute("UPDATE jobs SET params=json_set(params,'$.review_album_id',?,'$.review_album_title',?) WHERE id=?",
                           (accepted["album_id"],album["title"] or album["folder"],jid))
         worker.notify();return {"job_id":jid}
+
+    @app.post("/api/jobs/review-apply",dependencies=[Depends(mutate)])
+    def review_apply(body:ReviewApply):
+        require_write_root(cfg)
+        if not body.confirmed:raise HTTPException(400,"confirmation_required")
+        if any(k not in BASE_FIELDS for k in body.fields):raise HTTPException(400,"invalid_tag")
+        if len({a.album_id for a in body.albums})!=len(body.albums):raise HTTPException(400,"select_scope")
+        jobs=[]
+        # Review acceptance creates immutable proposals and durable jobs together.
+        # No file I/O or waiting for the worker's per-file write lock here.
+        with db.connect(immediate=True) as c:
+            for selection in body.albums:
+                a=c.execute("SELECT * FROM albums WHERE id=?",(selection.album_id,)).fetchone()
+                if not a or a["updated"]!=selection.updated:raise HTTPException(409,"stale_proposal")
+                best=review_candidate(a,loads(a["candidates"],[]))
+                if not best or best["id"]!=selection.release_id:raise HTTPException(409,"stale_proposal")
+                active=c.execute("""SELECT 1 FROM job_items i JOIN jobs j ON i.job_id=j.id JOIN proposals p ON CAST(p.id AS TEXT)=i.target
+                    WHERE p.album_id=? AND j.kind='apply' AND j.state IN ('queued','running','paused','cancelling') AND i.state IN ('queued','running') LIMIT 1""",(a["id"],)).fetchone()
+                if active:raise HTTPException(409,"operation_in_progress")
+                files=[dict(f) for f in c.execute("SELECT * FROM files WHERE group_key=? AND missing=0 AND error IS NULL",(a["group_key"],))]
+                mapped={m["file_id"] for m in best["mapping"]}
+                valid=mapped & {f["id"] for f in files}
+                targets=set(selection.file_ids) if selection.file_ids is not None else mapped
+                if not targets or not targets<=valid:raise HTTPException(409,"stale_proposal")
+                # Tags only: never request uncached artwork during batch review.
+                version=save_proposals(c,dict(a),files,{**best,"has_cover":False},"selected")
+                worker.automation.protect_selection(c,a["id"])
+                ids=[p["id"] for p in c.execute("SELECT id,file_id FROM proposals WHERE album_id=? AND version=?",(a["id"],version)) if p["file_id"] in targets]
+                if len(ids)!=len(targets):raise HTTPException(409,"stale_proposal")
+                params={"confirmed":True,"proposal_ids":ids,"fields":body.fields,"overwrite":body.overwrite,"artwork":False,
+                        "review_next":True,"review_album_id":a["id"],"review_album_title":a["title"] or a["folder"]}
+                jid=new_job(db,"apply",params,ids,c=c)
+                jobs.append({"job_id":jid,"album_id":a["id"],"version":version})
+        worker.notify()
+        return {"job_id":jobs[0]["job_id"],"jobs":jobs}
 
     @app.post("/api/jobs/undo",dependencies=[Depends(mutate)])
     def undo(body:Undo):

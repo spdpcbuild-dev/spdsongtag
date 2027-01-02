@@ -1,5 +1,6 @@
 """Deferred queue and owner-provided metadata/artwork on synthetic silence."""
-import base64, io, shutil, unittest
+import base64, io, shutil, unittest, copy
+from spdsongtag.db import loads,dumps
 from PIL import Image
 import test_core as core
 from spdsongtag.tags import read_audio
@@ -74,6 +75,62 @@ class ReviewFlowQA(unittest.TestCase):
         for jid,n in ((a,1),(b,len(proposals[1]))):
             j=self.client.get(f"/api/jobs/{jid}/status").json()
             self.assertEqual(j["state"],"completed",j);self.assertEqual(j["written_fields"],n,j)
+
+    def test_default_best_match_and_confirmed_batch_are_atomic_and_queued(self):
+        files=self.make_files()
+        for suffix in ("B","C"):
+            shutil.copytree(files[0].parent,files[0].parent.with_name("Fixture Album "+suffix))
+        self.post("/jobs/scan",{"match_after":False});self.drain()
+        db=self.app.state.db
+        ids=[a["id"] for a in db.all("SELECT id FROM albums ORDER BY id")]
+        self.assertEqual(len(ids),3)
+        for aid in ids:
+            self.worker.match(aid)
+            with db.connect(immediate=True) as c:
+                a=c.execute("SELECT candidates FROM albums WHERE id=?",(aid,)).fetchone()
+                best=loads(a["candidates"],[])[0]
+                lower=copy.deepcopy(best);lower["id"]=core.ident(999);lower["score"]=best["score"]-1
+                c.execute("UPDATE albums SET state='review',version=NULL,selected=NULL,candidates=? WHERE id=?",(dumps([lower,best]),aid))
+        listing=self.client.get("/api/albums?state=review&limit=2&sort=title&direction=asc").json()
+        self.assertEqual(listing["total"],3)
+        selections=[]
+        for a in listing["items"]:
+            preview=self.client.get(f"/api/albums/{a['id']}").json()
+            self.assertEqual(preview["review_best"]["id"],core.RID)
+            self.assertEqual(a["review_best"],preview["review_best"])
+            self.assertIsNone(preview["selected"])
+            self.assertTrue(all(p["id"]<0 for p in preview["proposals"]))
+            self.assertTrue(preview["proposals"])
+            selections.append(dict(album_id=a["id"],release_id=a["review_best"]["id"],updated=a["review_best"]["updated"]))
+        selected={a["album_id"] for a in selections}
+        untouched=next(a for a in ids if a not in selected)
+        before=db.all("SELECT id,state,selected,version FROM albums ORDER BY id")
+        body=dict(confirmed=True,albums=selections,overwrite=True,fields=["date","release_id"])
+        for invalid,status in (({**body,"confirmed":False},400),({**body,"albums":[selections[0],{**selections[1],"updated":0}]},409),({**body,"albums":[{**selections[0],"release_id":core.ident(999)}]},409)):
+            response=self.client.post("/api/jobs/review-apply",headers=self.headers,json=invalid)
+            self.assertEqual(response.status_code,status,response.text)
+            self.assertEqual(db.all("SELECT id,state,selected,version FROM albums ORDER BY id"),before)
+            self.assertFalse(db.all("SELECT id FROM jobs WHERE kind='apply'"))
+        result=self.post("/jobs/review-apply",body)
+        self.assertEqual({j["album_id"] for j in result["jobs"]},selected)
+        self.assertEqual(len(db.all("SELECT id FROM jobs WHERE kind='apply' AND state='queued'")),2)
+        self.assertFalse(db.all("SELECT id FROM journal"))
+        response=self.client.post("/api/jobs/review-apply",headers=self.headers,json=body)
+        self.assertEqual(response.status_code,409)
+        self.drain()
+        self.assertEqual(db.one("SELECT state FROM albums WHERE id=?",(untouched,))["state"],"review")
+        self.assertFalse(db.all("SELECT j.id FROM journal j JOIN proposals p ON p.id=j.proposal_id WHERE p.album_id=?",(untouched,)))
+        for job in result["jobs"]:
+            status=self.client.get(f"/api/jobs/{job['job_id']}/status").json()
+            self.assertEqual(status["state"],"completed",status)
+            self.assertGreater(status["written_fields"],0)
+        preview=self.client.get(f"/api/albums/{untouched}").json()
+        file_id=preview["proposals"][0]["file_id"]
+        single=self.post("/jobs/review-apply",{**body,"albums":[dict(album_id=untouched,release_id=core.RID,updated=preview["review_best"]["updated"],file_ids=[file_id])]})
+        job=single["jobs"][0]
+        self.assertEqual(len(db.all("SELECT id FROM job_items WHERE job_id=?",(job["job_id"],))),1)
+        self.assertEqual(db.one("SELECT version FROM albums WHERE id=?",(untouched,))["version"],job["version"])
+        self.drain()
 
     def test_explicit_replacement_preserves_old_artwork_until_apply_and_undo(self):
         files=self.make_files()

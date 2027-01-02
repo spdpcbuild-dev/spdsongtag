@@ -41,6 +41,8 @@ MusicBrainz lookup uses the public service (non-commercial use, request limiter,
 
 ## Manual review (development)
 
+**Review queue:** the highest-scoring candidate is preselected for a read-only tag preview. Select albums (Select all selects only the current page), choose **Accept best matches**, inspect the proposed releases and confirm. Only selected albums with recommendations are queued, tags only; artwork remains separate. Click anywhere on an album card or table row to open it; selection checkboxes do not navigate. Mobile album cards have a larger artwork/title block, compact file/format information and one row of tag, artwork and status metrics.
+
 **Save and next** adds the exact selected proposal set to the durable server job queue, then opens the next album without waiting for tag or artwork writes. A rejected submission keeps the current album open. The single write worker continues in the background; the review session confirms queue acceptance and shows the pending count. Completed and failed writes are recorded in Jobs with the album name and a direct link to the exact job in History; no stack of background error notifications interrupts review. Jobs and History remain available after reloading or signing in again. Ordinary single-album Save still waits for verification; bulk confirmation, write permissions, readback and Undo are unchanged.
 
 ## Automation, history and notifications

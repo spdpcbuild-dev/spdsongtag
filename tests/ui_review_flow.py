@@ -236,6 +236,70 @@ def test_unchecked_file_stays_unchecked(browser,directory):
         wait_until(lambda:content()[skipped]!=original[skipped])
         context.close()
     print("PASS: unchecked file stays unchecked after saving the rest of the album")
+def test_batch_best_on_visible_page(browser,directory):
+    album=make_fixture(directory)
+    for suffix in ("B","C"):shutil.copytree(album,album.parent/("Fixture Album "+suffix))
+    gate=directory/"hold-apply";gate.touch()
+    with app_process(directory,write=True,hold_apply=True) as url:
+        context=browser.new_context(base_url=url,viewport={"width":390,"height":920})
+        page=context.new_page();page.set_default_timeout(12000)
+        page.goto(url)
+        page.locator("input[autocomplete=username]").fill(USER)
+        page.locator("input[type=password]").first.fill(PASSWORD)
+        page.locator("input[type=password]").nth(1).fill(PASSWORD)
+        page.get_by_role("button",name="Utwórz konto i zaloguj się",exact=True).click()
+        expect(page.locator(".sidebar")).to_be_attached()
+        csrf=page.request.get(url+"/api/session").json()["csrf"]
+        r=page.request.post(url+"/api/jobs/scan",headers={"X-CSRF-Token":csrf,"Origin":url},data={"match_after":True})
+        assert r.ok,r.text()
+        db=DB(directory/"persisted-data"/"spdsongtag.sqlite3")
+        wait_until(lambda:len(db.all("SELECT id FROM albums WHERE candidates!='[]'"))==3)
+        ids=[a["id"] for a in db.all("SELECT id FROM albums ORDER BY id")]
+        with db.connect(immediate=True) as c:
+            for aid,title in zip(ids,("A Fixture","B Fixture","Z Fixture")):
+                c.execute("UPDATE albums SET title=?,state='review',version=NULL,selected=NULL WHERE id=?",(title,aid))
+            for i in range(8):
+                name=f"M Fixture {i}"
+                c.execute("INSERT INTO albums(group_key,folder,title,artist,state,updated) VALUES(?,?,?,?,'review',?)",(name,name,name,"Fixture",i))
+                c.execute("INSERT INTO files(path,folder,group_key,tags,hint,format,size,scanned,length) VALUES(?,?,?,?,?,?,?,?,?)",(name+"/a.flac",name,name,"{}","{}","flac",1,i,1))
+        page.get_by_role("button",name="Menu",exact=True).click()
+        page.locator(".sidebar").get_by_role("button",name="Do weryfikacji",exact=False).click()
+        page.get_by_label("Wierszy na stronę",exact=True).select_option("10")
+        page.locator(".album-table th").get_by_role("button",name="Album",exact=False).first.click()
+        rows=page.locator(".album-table tbody tr")
+        expect(rows).to_have_count(10);expect(rows.first).to_contain_text("A Fixture")
+        row=rows.first
+        row.get_by_role("checkbox").check()
+        assert page.url.endswith("#review")
+        row.get_by_role("checkbox").uncheck()
+        for width in (320,390):
+            page.set_viewport_size({"width":width,"height":920})
+            boxes=row.evaluate("""r=>{let b=s=>r.querySelector(s).getBoundingClientRect();return {height:r.getBoundingClientRect().height,cover:b('.cover-frame').width,tags:b('.album-tags').top,art:b('.album-artwork').top,status:b('.album-status').top,overflow:document.documentElement.scrollWidth>innerWidth}}""")
+            assert boxes["height"]<190 and boxes["cover"]>=43 and not boxes["overflow"],(width,boxes)
+            assert abs(boxes["tags"]-boxes["art"])<2 and abs(boxes["tags"]-boxes["status"])<2,boxes
+        row.locator(".album-status").click()
+        expect(page.get_by_text("Najlepsze dopasowanie — domyślnie zaznaczone",exact=True)).to_be_visible()
+        expect(page.get_by_role("button",name="Zapisz i następny",exact=True)).to_be_enabled()
+        page.get_by_role("button",name="Biblioteka",exact=False).last.click()
+        expect(rows).to_have_count(10)
+        page.get_by_label("Zaznacz wszystkie na stronie",exact=True).check()
+        expect(page.locator(".album-table tbody input:checked")).to_have_count(10)
+        page.get_by_role("button",name="Akceptuj najlepsze (2)",exact=True).click()
+        expect(page.get_by_role("dialog")).to_contain_text("Pominięte albumy")
+        assert not db.all("SELECT id FROM jobs WHERE kind='apply'")
+        page.get_by_role("button",name="Potwierdź i kolejkuj",exact=True).click()
+        wait_until(lambda:len(db.all("SELECT id FROM jobs WHERE kind='apply'"))==2)
+        assert not db.all("SELECT id FROM journal")
+        assert db.one("SELECT state FROM albums WHERE id=?",(ids[2],))["state"]=="review"
+        gate.unlink()
+        wait_until(lambda:len(db.all("SELECT id FROM jobs WHERE kind='apply' AND state='completed'"))==2)
+        page.set_viewport_size({"width":1440,"height":920})
+        expect(rows).to_have_count(9)
+        rows.last.locator(".album-status").click()
+        page.wait_for_function("()=>location.hash.startsWith('#album/')")
+        context.close()
+    print("PASS: mobile compact clickable cards, default best preview, page-only batch queue and desktop row navigation")
+
 if __name__=="__main__":
     with tempfile.TemporaryDirectory() as d,sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.environ.get("SPDTAG_CHROMIUM_PATH"),headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
@@ -244,4 +308,5 @@ if __name__=="__main__":
             (Path(d)/"pages").mkdir();test_pagination(browser,Path(d)/"pages")
             test_unchecked_file_stays_unchecked(browser,Path(d)/"unchecked")
             test_queued_review_saves(browser,Path(d)/"queue")
+            test_batch_best_on_visible_page(browser,Path(d)/"batch")
         finally:browser.close()

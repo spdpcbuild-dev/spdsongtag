@@ -1,5 +1,15 @@
 # SPDsongtag — Changelog / Historia zmian
 
+## Unreleased / Niewydane (DEV)
+
+### English
+- Compact mobile album cards with larger artwork and title, file count and format together, and tag/artwork/status metrics horizontally aligned. Click the entire card or desktop row; checkboxes remain independent.
+- Review defaults to the highest-scoring candidate without writing or selecting it permanently. Accept best matches confirms the proposed releases for checked albums on the current page, then creates separate durable tag jobs atomically. Artwork remains separate; stale or duplicate requests are rejected.
+
+### Polski
+- Kompaktowe kafle albumów na telefonie, większa okładka i tytuł, pliki i format obok siebie oraz tagi/okładka/status w jednym rzędzie. Klikalny cały kafel lub wiersz desktopowy; checkbox niezależny.
+- Weryfikacja domyślnie wskazuje najwyżej ocenione wydanie bez zapisu. Akceptacja najlepszych dopasowań potwierdza propozycje dla zaznaczonych albumów bieżącej strony i atomowo kolejkuje osobne zadania tagów. Okładki osobno; odrzucone żądania nieaktualne lub powtórzone.
+
 ## 0.7.8-beta.1 — public beta / publiczna beta
 
 ### English
