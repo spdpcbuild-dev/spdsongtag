@@ -15,7 +15,18 @@ tmp=$(mktemp -d)
 export SPDTAG_DATA_DIR="$tmp/persistent-data"
 export SPDTAG_MUSIC_DIR="$tmp/synthetic-music"
 mkdir -p "$SPDTAG_DATA_DIR" "$SPDTAG_MUSIC_DIR/Fixture Artist/Fixture Album"
-trap 'timeout 30s docker rm -f spdsongtag >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
+cleanup() {
+  local rc=$?
+  if (( rc != 0 )); then
+    # Capture the synthetic CI container's health and logs before cleanup.
+    timeout 10s docker inspect spdsongtag --format '{{json .State.Health}}' >&2 || true
+    timeout 15s docker logs --tail 100 spdsongtag >&2 || true
+  fi
+  timeout 30s docker rm -f spdsongtag >/dev/null 2>&1 || true
+  rm -rf "$tmp"
+  return "$rc"
+}
+trap cleanup EXIT
 # Bound all HTTP calls; do not retry mutations or hide failed assertions.
 curl() { command curl --connect-timeout 10 --max-time 60 "$@"; }
 if ! command -v ffmpeg >/dev/null; then

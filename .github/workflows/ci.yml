@@ -120,17 +120,21 @@ jobs:
       - name: Live MusicBrainz (catalog metadata only)
         run: PYTHONPATH=backend python tests/live_musicbrainz.py
   container:
-    runs-on: ubuntu-latest
+    # Use native runners so Compose health is tested without QEMU timing artifacts.
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
       - name: Simulate private checkout permissions
         run: chmod -R go-rwx backend
-      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - name: Build test image (no push)
         uses: docker/build-push-action@v6
