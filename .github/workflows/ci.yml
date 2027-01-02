@@ -129,7 +129,7 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            runner: ubuntu-24.04
+            runner: ubuntu-latest
           - arch: arm64
             runner: ubuntu-24.04-arm
     steps:
@@ -143,8 +143,9 @@ jobs:
           context: .
           platforms: linux/${{ matrix.arch }}
           tags: spdsongtag:ci
-          load: true
+          load: false
           push: false
+          outputs: type=docker,dest=${{ runner.temp }}/spdsongtag-ci.tar
           # Same single-platform, unattested local archive format as the audited release build.
           # The publication workflow generates and verifies separate SBOMs.
           provenance: false
@@ -158,17 +159,38 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/spdsongtag-audit"
-          if ! python docs/audit-local-image.py --image spdsongtag:ci --revision "$GITHUB_SHA" --version 0.7.8-beta.1 --arch ${{ matrix.arch }} > "$RUNNER_TEMP/spdsongtag-audit/image-privacy.json"; then
+          if ! python docs/audit-local-image.py --archive "$RUNNER_TEMP/spdsongtag-ci.tar" --revision "$GITHUB_SHA" --version 0.7.8-beta.1 --arch ${{ matrix.arch }} > "$RUNNER_TEMP/spdsongtag-audit/image-privacy.json"; then
             # The auditor emits only counts, safe origins and package checksums.
             cat "$RUNNER_TEMP/spdsongtag-audit/image-privacy.json"
+            # Classify archive member names without exposing unknown filenames.
+            python - <<'PY'
+          import os,re,tarfile,hashlib
+          with tarfile.open(os.path.join(os.environ["RUNNER_TEMP"],"spdsongtag-ci.tar")) as f:
+              for m in f:
+                  if not m.isfile(): continue
+                  n=m.name.lstrip("./")
+                  kind=n if re.fullmatch(r"(manifest\.json|repositories|index\.json|oci-layout|blobs/sha256/[a-f0-9]{64}|[a-f0-9]{64}\.json|[a-f0-9]{64}/(?:layer\.tar|json|VERSION))",n) else "path-sha256:"+hashlib.sha256(n.encode()).hexdigest()
+                  print(kind,m.size)
+          PY
             exit 1
           fi
+          docker load -i "$RUNNER_TEMP/spdsongtag-ci.tar"
           python - <<'PY'
-          import json,subprocess,os
+          import hashlib,json,subprocess,os,tarfile
+          with tarfile.open(os.path.join(os.environ['RUNNER_TEMP'],'spdsongtag-ci.tar')) as archive:
+              manifest=json.load(archive.extractfile('manifest.json')); assert len(manifest)==1
+              raw=archive.extractfile(manifest[0]['Config']).read()
+              archive_config=json.loads(raw); config_digest='sha256:'+hashlib.sha256(raw).hexdigest()
           image=json.loads(subprocess.check_output(['docker','image','inspect','spdsongtag:ci']))
           assert len(image)==1
           i=image[0]; assert i['Config']['User'] not in ('','root','0','0:0')
-          with open(os.path.join(os.environ['RUNNER_TEMP'],'spdsongtag-audit','image-identity.json'),'w') as f: json.dump({'id':i['Id'],'architecture':i['Architecture'],'os':i['Os'],'user':i['Config']['User'],'layers':i['RootFS']['Layers']},f,indent=2)
+          assert archive_config['rootfs']['diff_ids']==i['RootFS']['Layers']
+          assert archive_config['architecture']==i['Architecture'] and archive_config['os']==i['Os']
+          assert archive_config['config']['Labels']==i['Config']['Labels']
+          assert archive_config['config']['User']==i['Config']['User']
+          assert archive_config['config']['Env']==i['Config']['Env']
+          assert archive_config['config']['Cmd']==i['Config']['Cmd'] and (archive_config['config'].get('Entrypoint') or [])==(i['Config'].get('Entrypoint') or [])
+          with open(os.path.join(os.environ['RUNNER_TEMP'],'spdsongtag-audit','image-identity.json'),'w') as f: json.dump({'id':i['Id'],'architecture':i['Architecture'],'os':i['Os'],'user':i['Config']['User'],'layers':i['RootFS']['Layers'],'audited_config_digest':config_digest},f,indent=2)
           PY
       - name: Inventory distributed Python, Alpine and frontend dependencies
         run: |
