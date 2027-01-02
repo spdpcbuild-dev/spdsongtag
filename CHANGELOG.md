@@ -1,18 +1,10 @@
 # SPDsongtag — Changelog / Historia zmian
 
-## Unreleased / Niewydane (DEV)
+## 0.7.8-beta.1 — public beta / publiczna beta
 
 ### English
 - Save and next queues the exact selected single-album proposals and opens the next review album without waiting for file writes; queued writes and unverified outcomes remain visible.
 - Review order remains stable across page boundaries even when the next-page request is slow and albums are removed from the review list.
-
-### Polski
-- Zapisz i następny kolejkuje dokładnie zaznaczone propozycje jednego albumu i otwiera następny bez oczekiwania na zapis plików; kolejka oraz niepotwierdzone wyniki pozostają widoczne.
-- Kolejność weryfikacji pozostaje prawidłowa na granicy stron, nawet przy opóźnionym pobieraniu następnej strony i usuwaniu albumów z listy.
-
-## 0.7.8-beta.1 — public beta / publiczna beta
-
-### English
 - Automation has a second tab, Folder and file names: scheduled organizing of already recognized albums, with the same controls as recognition (schedule, start time, pause, Run now, threshold, scope, exclusions and a cycle report).
 - Off by default. A cycle first only reports what it would rename; automatic writes need a separate switch and confirmation.
 - Uses the organizer's shared name templates, safety checks, history and Undo. An undone album is not renamed automatically again.
@@ -24,6 +16,8 @@
 - Renaming waits for running scans, recognition and writes; changing its settings or templates cancels a queued cycle.
 
 ### Polski
+- Zapisz i następny kolejkuje dokładnie zaznaczone propozycje jednego albumu i otwiera następny bez oczekiwania na zapis plików; kolejka oraz niepotwierdzone wyniki pozostają widoczne.
+- Kolejność weryfikacji pozostaje prawidłowa na granicy stron, nawet przy opóźnionym pobieraniu następnej strony i usuwaniu albumów z listy.
 - Automatyzacja ma drugą zakładkę, Porządkowanie folderów i nazw: cykliczne porządkowanie już rozpoznanych albumów, z tymi samymi ustawieniami co rozpoznawanie (harmonogram, godzina, pauza, Uruchom teraz, próg, zakres, wykluczenia i raport cyklu).
 - Domyślnie wyłączone. Cykl najpierw tylko pokazuje, co by zmienił; automatyczny zapis wymaga osobnego przełącznika i potwierdzenia.
 - Korzysta ze wspólnych szablonów nazw, zabezpieczeń, historii i cofania organizatora. Cofniętego albumu automat nie zmienia ponownie.
