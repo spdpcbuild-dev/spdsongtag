@@ -41,7 +41,7 @@ MusicBrainz lookup uses the public service (non-commercial use, request limiter,
 
 ## Manual review (development)
 
-**Save and next** adds the exact selected proposal set to the durable server job queue, then opens the next album without waiting for tag or artwork writes. A rejected submission keeps the current album open. The single write worker continues in the background; the review session shows the pending count and links to any album whose write was not fully verified. Jobs and History remain available after reloading or signing in again. Ordinary single-album Save still waits for verification; bulk confirmation, write permissions, readback and Undo are unchanged.
+**Save and next** adds the exact selected proposal set to the durable server job queue, then opens the next album without waiting for tag or artwork writes. A rejected submission keeps the current album open. The single write worker continues in the background; the review session confirms queue acceptance and shows the pending count. Completed and failed writes are recorded in Jobs with the album name and a direct link to the exact job in History; no stack of background error notifications interrupts review. Jobs and History remain available after reloading or signing in again. Ordinary single-album Save still waits for verification; bulk confirmation, write permissions, readback and Undo are unchanged.
 
 ## Automation, history and notifications
 

@@ -1,5 +1,13 @@
 # SPDsongtag — Changelog / Historia zmian
 
+## Unreleased DEV / Niewydane DEV
+
+### English
+- Review: confirm acceptance of each queued write and show the pending count; completed or failed writes remain in Jobs and exact-job History, with the album name, instead of accumulating background error cards.
+
+### Polski
+- Weryfikacja: potwierdzenie przyjęcia każdego zapisu do kolejki i licznik oczekujących; wyniki zapisów udanych lub nieudanych pozostają w Zadaniach i Historii konkretnego zadania, z nazwą albumu, bez stosu komunikatów o błędach w tle.
+
 ## 0.7.8-beta.1 — public beta / publiczna beta
 
 ### English

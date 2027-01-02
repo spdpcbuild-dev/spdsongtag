@@ -200,3 +200,10 @@ Deployment follow-up / Korekta wdrożenia (2 January / 2.01): the guarded update
 
 
 Owner runtime acceptance / Odbiór właściciela (2 January / 2.01, 13:33 CET): NASTY healthy, official GHCR version tag, running image and local tag ID identical; OCI revision `4e1c1896345ab61e6d056068697ebf95db558ad0`. Portainer configuration is in a root-owned volume, so the guarded helper did not recreate it; the already-current runtime was confirmed directly via Docker inspect. No additional permission changes or deployment required. / NASTY healthy, oficjalny tag GHCR, zgodne ID działającego obrazu i tagu; rewizja potwierdzona. Helper nie odtworzył kontenera z powodu uprawnień wolumenu Portainera; bieżący obraz potwierdzono bezpośrednio. Bez dodatkowych zmian uprawnień ani wdrożenia.
+
+
+## Quiet queued-write feedback — DEV / Czytelne komunikaty kolejki — DEV
+
+EN: Owner request, 2 January 2027. Queue acceptance is confirmed immediately; the pending count is shown during review. Completed and failed jobs remain in durable Jobs and exact-job History, identified by album name, without accumulated global error cards. Ordinary Save retains synchronous verification and actual submission errors remain visible. Vite build PASS; real Chromium mobile PL and desktop EN review regression PASS (three queued writes, first fails, two succeed, no stacked error cards, exact-job history and durable status); all three focused backend review tests PASS. Public beta image unchanged pending CI and release audit.
+
+PL: Zlecenie właściciela, 2.01.2027. Przyjęcie do kolejki jest potwierdzane od razu; podczas weryfikacji widoczny jest licznik. Wyniki zapisów udanych i nieudanych pozostają w trwałych Zadaniach oraz Historii konkretnego zadania wraz z nazwą albumu, bez kumulowania globalnych kart błędów. Zwykły zapis nadal czeka na weryfikację, a rzeczywiste błędy przyjmowania zleceń pozostają widoczne. Build Vite PASS; rzeczywisty Chromium mobile PL i desktop EN PASS (trzy zapisy, jeden błąd, dwa sukcesy, brak stosu kart, dokładna Historia zadania i trwały status); trzy testy backendu weryfikacji PASS. Obraz publicznej bety bez zmian do zakończenia CI i audytu wydania.

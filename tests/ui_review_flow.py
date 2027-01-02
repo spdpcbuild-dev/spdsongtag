@@ -148,6 +148,7 @@ def test_queued_review_saves(browser,directory):
                 expect(save).to_be_enabled();assert page.url.endswith("/"+str(aid))
                 assert not db.all("SELECT id FROM jobs WHERE kind='apply'")
             save.click()
+            expect(page.get_by_role("status").filter(has_text="Zadanie dodane do kolejki — zapis w tle")).to_be_visible()
             if i<2:page.wait_for_function("(id)=>location.hash.startsWith('#album/') && !location.hash.endsWith('/'+id)",arg=aid,timeout=5000)
             else:page.wait_for_function("()=>location.hash==='#review'",timeout=5000)
             active=db.all("SELECT id,state FROM jobs WHERE kind='apply' ORDER BY id")
@@ -162,12 +163,38 @@ def test_queued_review_saves(browser,directory):
         wait_until(lambda:len(db.all("SELECT id FROM jobs WHERE kind='apply' AND state IN ('completed','completed_with_errors','completed_with_skips','failed','cancelled')"))==3)
         states=[j["state"] for j in db.all("SELECT state FROM jobs WHERE kind='apply' ORDER BY id")]
         assert states==["completed_with_errors","completed","completed"],states
-        expect(page.get_by_role("alert").filter(has_text="Zapis nie został w pełni potwierdzony:")).to_be_visible()
+        expect(page.get_by_text("Zapisy albumów w kolejce lub w trakcie:",exact=False)).to_have_count(0)
+        expect(page.get_by_text("Zapis nie został w pełni potwierdzony:")).to_have_count(0)
+        expect(page.locator("main .panel.bad")).to_have_count(0)
+        page.set_viewport_size({"width":390,"height":920})
+        expect(page.locator("main .panel.bad")).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),"mobile overflow after completed saves"
+        page.set_viewport_size({"width":1440,"height":1000})
         assert page.url.endswith("#review"),page.url
-        page.get_by_role("alert").get_by_role("button",name="Otwórz album",exact=True).click()
-        page.wait_for_function("(id)=>location.hash==='#album/'+id",arg=ids[0])
+        jobs=db.all("SELECT id,state FROM jobs WHERE kind='apply' ORDER BY id")
+        for job,album_id,state in zip(jobs,ids,states):
+            reported=page.request.get(url+f"/api/jobs/{job['id']}/status").json()
+            assert reported['review_album_id']==album_id and reported['review_album_title'] and reported['state']==state,reported
+            history=page.request.get(url+f"/api/history?job_id={job['id']}").json()['items']
+            assert any(row['category']=='job' and row['action']=='apply' and row['state']==state for row in history),history
+        # Terminal results are durable, not modal notifications. Reload and
+        # use the Jobs view and its exact-job history link to read the outcome.
+        page.locator(".sidebar").get_by_role("button",name="Zadania",exact=True).click()
+        page.reload()
+        failed=page.locator(f"tr[data-job-id='{jobs[0]['id']}']")
+        expect(failed).to_contain_text("Zakończono z błędami")
+        for job in jobs[1:]:expect(page.locator(f"tr[data-job-id='{job['id']}']")).to_contain_text("Zakończono")
+        failed.get_by_role("button",name="Wynik zapisu",exact=True).click()
+        page.wait_for_function("()=>location.hash==='#history'")
+        expect(page.get_by_label("Zadanie (ID)")).to_have_value(str(jobs[0]['id']))
+        expect(page.locator('.history-table')).to_contain_text("Zakończono z błędami")
+        expect(page.locator("main .panel.bad")).to_have_count(0)
+        page.locator(".language-button").click()
+        expect(page.locator(".history-table")).to_contain_text("Completed with errors")
+        page.locator(".sidebar").get_by_role("button",name="Jobs",exact=True).click()
+        expect(page.locator(f"tr[data-job-id='{jobs[0]['id']}']").get_by_role("button",name="Write result",exact=True)).to_be_visible()
         context.close()
-    print("PASS: three durable queued writes, immediate navigation, and failed album recovery")
+    print("PASS: three durable queued writes, immediate navigation, quiet outcome reporting and exact-job history (PL/EN)")
 
 def test_unchecked_file_stays_unchecked(browser,directory):
     """Album Save never asks, so a file left out must not be re-selected behind the user's back."""

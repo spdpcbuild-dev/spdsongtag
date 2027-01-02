@@ -103,6 +103,9 @@ def summarize(db,row):
     display=describe_target(db,row["kind"],row.get("current"))
     result["current_path"]=display["path"]
     result["current_album"]=display["album"]
+    if row["kind"]=="apply" and params.get("review_next") is True:
+        result["review_album_id"]=params.get("review_album_id")
+        result["review_album_title"]=params.get("review_album_title")
     result["retry_at"]=params.get("_retry_at")
     result["retry_service"]=params.get("_retry_service")
     result["retry_reason"]=params.get("_retry_reason")

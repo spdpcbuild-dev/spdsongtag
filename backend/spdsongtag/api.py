@@ -398,7 +398,7 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
                 # The UI advances as soon as this transaction commits. Accept
                 # exactly the requested proposal set for a single album or roll
                 # the entire job back; never silently queue only a subset.
-                accepted=c.execute("""SELECT COUNT(*) AS n,COUNT(DISTINCT p.album_id) AS albums FROM job_items i
+                accepted=c.execute("""SELECT COUNT(*) AS n,COUNT(DISTINCT p.album_id) AS albums,MIN(p.album_id) AS album_id FROM job_items i
                     JOIN proposals p ON CAST(p.id AS TEXT)=i.target WHERE i.job_id=?""",(jid,)).fetchone()
                 if accepted["n"]!=len(set(body.proposal_ids)):raise HTTPException(409,"stale_proposal")
                 if accepted["albums"]!=1:raise HTTPException(400,"select_scope")
@@ -407,6 +407,11 @@ def create_app(cfg=None,*,provider_factory=None,start_worker=True,static_dir=Non
                     AND i.state IN ('queued','running') AND p.album_id IN (SELECT p2.album_id FROM job_items i2
                     JOIN proposals p2 ON CAST(p2.id AS TEXT)=i2.target WHERE i2.job_id=?) LIMIT 1""",(jid,jid)).fetchone()
                 if active:raise HTTPException(409,"operation_in_progress")
+                # Preserve the reviewed album's identity with the durable job, not
+                # merely in its transient current-item field or browser state.
+                album=c.execute("SELECT title,folder FROM albums WHERE id=?",(accepted["album_id"],)).fetchone()
+                c.execute("UPDATE jobs SET params=json_set(params,'$.review_album_id',?,'$.review_album_title',?) WHERE id=?",
+                          (accepted["album_id"],album["title"] or album["folder"],jid))
         worker.notify();return {"job_id":jid}
 
     @app.post("/api/jobs/undo",dependencies=[Depends(mutate)])
